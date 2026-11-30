@@ -178,9 +178,13 @@ export function DonatePage({ lang }: { lang: Lang }) {
             <div className={styles.paymentMarks}>
               <ShieldCheck size={19} aria-hidden="true" />
               <span>
-                {es
-                  ? "Pago procesado por Wompi / PayPal"
-                  : "Payment processed by Wompi / PayPal"}
+                {channel === "paypal-live"
+                  ? es
+                    ? "Pago procesado por PayPal"
+                    : "Payment processed by PayPal"
+                  : es
+                    ? "Pago procesado por Wompi / PayPal"
+                    : "Payment processed by Wompi / PayPal"}
               </span>
               <FileText size={19} aria-hidden="true" />
               <span>
@@ -190,9 +194,13 @@ export function DonatePage({ lang }: { lang: Lang }) {
               </span>
             </div>
             <p className={styles.testNote}>
-              {es
-                ? "En esta versión de pruebas no se mueve dinero real ni se emiten certificados tributarios."
-                : "This test version moves no real money and issues no tax certificates."}
+              {channel === "paypal-live"
+                ? es
+                  ? "PayPal procesa pagos reales en USD o EUR. El registro de aportantes se completa por separado."
+                  : "PayPal processes real payments in USD or EUR. Contributor registration is completed separately."
+                : es
+                  ? "En esta versión de pruebas no se mueve dinero real ni se emiten certificados tributarios."
+                  : "This test version moves no real money and issues no tax certificates."}
             </p>
           </div>
         </div>
