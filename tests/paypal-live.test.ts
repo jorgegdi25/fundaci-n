@@ -71,7 +71,7 @@ test("database isolation cannot be bypassed with pooled hostname, role, protocol
     assert.equal(separatePayPalDatabase(invalid, env.DATABASE_URL), false);
 });
 
-test("review permits only the immutable production deployment and never enables the public domain", () => {
+test("review permits the immutable production deployment and keeps the official domain closed without a session", () => {
   const review = { ...env, PAYPAL_LIVE_CHECKOUT_STAGE: "review" };
   assert.equal(paypalLiveCheckoutAllowed(env.VERCEL_URL, review), true);
   for (const host of [

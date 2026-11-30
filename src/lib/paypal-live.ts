@@ -54,13 +54,18 @@ export function separatePayPalDatabase(live: string, sandbox?: string) {
 export function paypalLiveCheckoutAllowed(
   host: string | null,
   env: Record<string, string | undefined>,
+  reviewAccess = false,
 ) {
   if (!host || !paypalLiveAccountHost(host, env)) return false;
   const name = host.toLowerCase();
   if (env.PAYPAL_LIVE_CHECKOUT_STAGE === "review")
     return (
-      /^[a-z0-9-]+\.vercel\.app$/.test(env.VERCEL_URL ?? "") &&
-      name === env.VERCEL_URL
+      (/^[a-z0-9-]+\.vercel\.app$/.test(env.VERCEL_URL ?? "") &&
+        name === env.VERCEL_URL) ||
+      (reviewAccess &&
+        ["fundacionalmaarcoiris.org", "www.fundacionalmaarcoiris.org"].includes(
+          name,
+        ))
     );
   return (
     env.PAYPAL_LIVE_CHECKOUT_STAGE === "public" &&

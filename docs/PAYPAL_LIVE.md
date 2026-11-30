@@ -7,7 +7,7 @@ La publicación pública continúa con el enlace alojado de Wompi. Esta preparac
 - Sandbox conserva `/api/paypal`, sus variables `PAYPAL_*` y su ledger actual.
 - Live usa `/api/paypal/live`, `/api/paypal/live/events`, variables `PAYPAL_LIVE_*` exclusivas de Production y una base dedicada. La configuración rechaza una conexión al mismo ledger de Sandbox, incluso con otro usuario o el hostname pooled.
 - La base Live lleva un marcador y un CHECK que solo admite `environment='production'`. El servicio verifica el marcador antes de acceder a sus registros.
-- `PAYPAL_LIVE_CHECKOUT_STAGE` vacío mantiene la creación desactivada. `review` permite únicamente el hostname inmutable del despliegue de Production; ni el dominio público ni una Preview obtienen acceso. `public` queda pendiente de autorización de lanzamiento. Conservar la protección de Vercel en el despliegue de revisión.
+- `PAYPAL_LIVE_CHECKOUT_STAGE` vacío mantiene la creación desactivada. `review` permite el hostname inmutable protegido del despliegue de Production y, desde la revisión del 30 de noviembre, una sesión temporal firmada en el dominio oficial. El visitante sin sesión y las Previews no obtienen acceso. `public` queda pendiente de autorización de lanzamiento. Conservar la protección de Vercel en los despliegues de revisión.
 - Un donante existente conserva acceso autenticado al estado y cancelación aunque se deshabilite la creación de nuevos aportes. El receptor de eventos tampoco depende de habilitar nuevos cobros.
 
 ## Planes
@@ -43,4 +43,29 @@ El código y las pruebas automatizadas no acreditan que los planes, webhook, bas
 - Dos mensajes de conexión claramente identificados como pruebas, en español e inglés, aceptados por Resend y mostrados como `delivered`. IDs `01a1f162-0997-7c76-988a-fc7e947d509f` y `01a1f162-09cf-754b-a839-7946ee76d2cb`. No contienen una donación ficticia ni se enviaron a donantes. Esto comprueba la entrega de correo, no el proceso completo de una donación.
 - No se han creado órdenes ni suscripciones de donantes ni capturado pagos. El botón público mantiene el enlace alojado de Wompi.
 
-Pendientes: Merchant ID de la cuenta receptora (la pantalla de información comercial aparece en blanco); cargarlo en un despliegue privado y validar un pago autorizado, su evento firmado, registro, página de gracias, correo del comprobante y cancelación antes del lanzamiento. La creación del webhook, la respuesta 401 y las pruebas de correo no equivalen a haber verificado un pago real. El checkout Live público sigue desactivado.
+El 18 de noviembre quedó pendiente el Merchant ID de la cuenta receptora porque la pantalla de información comercial aparecía en blanco. Ese dato se completó en la revisión del 30 de noviembre descrita a continuación.
+
+## Revisión de configuración · 30 de noviembre de 2026
+
+- Las credenciales Live ya estaban guardadas. No se solicitaron ni crearon claves nuevas. Se conservaron los planes USD/EUR, el webhook, la base y la configuración de correo existentes.
+- Se recuperó el identificador de la cuenta receptora desde el perfil público que el usuario ya había proporcionado: `https://paypal.me/AlmaArcoirisOrg`. El perfil muestra «Fundación Alma Arcoíris Colombia» y el campo `payerId` de su propietario. Se guardó como `PAYPAL_LIVE_MERCHANT_ID` exclusivamente en Production; el identificador genérico anterior corresponde a Sandbox y permanece separado.
+- Se creó una revisión protegida con Vercel Authentication, a partir del mismo commit público `48ef012d5b2a61b0a552d0d7b9109c7b437da93a`, sin asignarle los dominios públicos: `https://fundacion-alma-arcoiris-on1kfnxzu-jorges-projects-fa9fcc5f.vercel.app`. `PAYPAL_LIVE_CHECKOUT_STAGE=review` se aplicó únicamente a ese despliegue, sin habilitarlo como variable general del proyecto.
+- En la revisión, `GET /api/paypal/live` devuelve `configured=true` y `environment=production`: acredita que la configuración está completa y que la base responde con el marcador Live correcto. Esta ruta no verifica por sí misma OAuth, planes ni la recepción de un pago.
+- PayPal entregó su JavaScript SDK real mediante HTTP 200. No se crearon órdenes ni suscripciones ni se realizaron cobros durante esta comprobación.
+- Los correos siguen en modo `review`, dirigidos exclusivamente a `webmaster@fundacionalmaarcoiris.org`. El dominio público conserva el despliegue anterior y devuelve `configured=false` en la API Live.
+
+Pendientes antes del lanzamiento público: validar un pago autorizado, su cuenta receptora, importe y moneda, evento firmado, registro, página de gracias, correo del comprobante y cancelación. La configuración completa, la creación del webhook, la respuesta 401 y las pruebas de correo no equivalen a haber verificado un pago real. El checkout Live público sigue desactivado.
+
+## Prueba real en el dominio oficial
+
+El usuario solicitó realizar el recorrido completo en el dominio oficial con su tarjeta y su propio correo, incluyendo una suscripción mensual y su cancelación. La ruta `/{lang}/prueba-real` no se incorpora al menú ni al sitemap y lleva `noindex` y `no-referrer`.
+
+- El enlace de invitación lleva una clave aleatoria exclusiva de revisión en el fragmento; no se guarda en Git ni se envía como parte de la URL HTTP. Al pulsar «Abrir prueba real», un POST de mismo origen comprueba la clave y su vencimiento y crea una cookie firmada, HttpOnly, Secure y SameSite=Lax. Después se retira el fragmento.
+- `PAYPAL_LIVE_REVIEW_TOKEN` y `PAYPAL_LIVE_REVIEW_EXPIRES_AT` configuran la invitación. La cookie vence, como máximo, a las 23 horas y el servidor también comprueba la fecha absoluta. Rotar la clave revoca las sesiones anteriores.
+- `PAYPAL_LIVE_CHECKOUT_STAGE=review` conserva Wompi para el visitante público. Solo una sesión de revisión válida puede crear aportes Live en el dominio oficial. El API vuelve a verificar el acceso; no basta con modificar la interfaz.
+- Antes de abrir esa sesión, el servidor comprueba OAuth, ambos planes canónicos mensuales USD/EUR sin cargos adicionales, el webhook registrado y el marcador de la base Live. Son comprobaciones de lectura: no crean ni capturan pagos.
+- Para la prueba completa solicitada, `PAYPAL_LIVE_EMAILS_ENABLED=public` envía al correo del pagador confirmado por PayPal y a `misiones@fundacionalmaarcoiris.org`. Esta opción de correo no activa el checkout público. La fecha de inicio de correo excluye los pagos anteriores a la habilitación.
+- El contenedor de medición no se carga en la página de acceso ni durante la sesión de revisión. La invitación no se incorpora a eventos de medición.
+- Después del pago confirmado se muestra el registro SARLAFT y el enlace personal de gestión. Hay que guardar ese enlace para consultar o cancelar el aporte mensual; el acceso autenticado de un aporte existente sigue disponible cuando venza la invitación de revisión.
+
+La validación con una tarjeta real la realiza su titular. Revisar pago único y mensual, USD/EUR, español/inglés, recepción del correo, estado de la suscripción y cancelación confirmada por PayPal. Registrar estos resultados por separado de las comprobaciones de configuración.

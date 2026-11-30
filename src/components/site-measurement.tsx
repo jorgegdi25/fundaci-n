@@ -13,8 +13,15 @@ import {
   trackEvent,
 } from "@/lib/measurement";
 
-export function SiteMeasurement({ enabled }: { enabled: boolean }) {
+export function SiteMeasurement({
+  enabled: siteEnabled,
+}: {
+  enabled: boolean;
+}) {
   const pathname = usePathname();
+  // Never load a third-party container on the temporary access page; its
+  // fragment holds the review invitation until the visitor opens the session.
+  const enabled = siteEnabled && !/^\/(es|en)\/prueba-real\/?$/.test(pathname);
   const [loadContainer, setLoadContainer] = useState(false);
   const [allowed, setAllowed] = useState(false);
   const started = useRef(false);

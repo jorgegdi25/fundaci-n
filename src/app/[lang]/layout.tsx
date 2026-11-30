@@ -37,9 +37,13 @@ export default async function Layout({
 }) {
   const { lang } = await params;
   if (lang !== "es" && lang !== "en") notFound();
-  const host = (await headers()).get("host") ?? "";
-  const mode = routedDonationChannel(host);
-  const measure = measurementHost(host);
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("host") ?? "";
+  const mode = routedDonationChannel(host, requestHeaders.get("cookie"));
+  const liveReview =
+    mode === "paypal-live" &&
+    process.env.PAYPAL_LIVE_CHECKOUT_STAGE === "review";
+  const measure = measurementHost(host) && !liveReview;
   return (
     <html lang={lang}>
       <head>

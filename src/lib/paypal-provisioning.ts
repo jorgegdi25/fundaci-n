@@ -13,9 +13,11 @@ export type PayPalSetupState = {
   liveCheckoutEnabled?: boolean;
 };
 const base = "https://api-m.paypal.com";
-const webhookUrl = "https://fundacionalmaarcoiris.org/api/paypal/live/events";
+export const paypalLiveWebhookUrl =
+  "https://fundacionalmaarcoiris.org/api/paypal/live/events";
+const webhookUrl = paypalLiveWebhookUrl;
 const productName = "Fundación Alma Arcoíris — aporte mensual";
-const eventTypes = [
+export const paypalLiveEventTypes = [
   "CHECKOUT.ORDER.APPROVED",
   "CHECKOUT.ORDER.COMPLETED",
   "PAYMENT.CAPTURE.COMPLETED",
@@ -33,6 +35,32 @@ const eventTypes = [
   "PAYMENT.SALE.REFUNDED",
   "PAYMENT.SALE.REVERSED",
 ];
+const eventTypes = paypalLiveEventTypes;
+
+export function validLiveMonthlyPlan(
+  plan: any,
+  productId: string,
+  currency: "USD" | "EUR",
+) {
+  const cycles = plan?.billing_cycles;
+  const tax = plan?.taxes?.percentage;
+  const noTax = tax == null || tax === "null" || /^0(?:\.0{1,2})?$/.test(tax);
+  return Boolean(
+    plan?.product_id === productId &&
+    plan.status === "ACTIVE" &&
+    cycles?.length === 1 &&
+    cycles[0].frequency?.interval_unit === "MONTH" &&
+    cycles[0].frequency.interval_count === 1 &&
+    cycles[0].tenure_type === "REGULAR" &&
+    cycles[0].total_cycles === 0 &&
+    cycles[0].pricing_scheme?.fixed_price?.currency_code === currency &&
+    /^1(?:\.0{1,2})?$/.test(cycles[0].pricing_scheme.fixed_price.value) &&
+    plan.payment_preferences?.auto_bill_outstanding === false &&
+    (!plan.payment_preferences.setup_fee ||
+      Number(plan.payment_preferences.setup_fee.value) === 0) &&
+    noTax,
+  );
+}
 
 export async function setupPayPalLive(
   credentials: { clientId: string; secret: string },
@@ -171,24 +199,7 @@ export async function setupPayPalLive(
       await save();
     }
     const plan = await api(`/v1/billing/plans/${state.plans[currency]}`);
-    const cycles = plan.billing_cycles;
-    const tax = plan.taxes?.percentage;
-    const noTax = tax == null || tax === "null" || /^0(?:\.0{1,2})?$/.test(tax);
-    if (
-      plan.product_id !== state.productId ||
-      plan.status !== "ACTIVE" ||
-      cycles?.length !== 1 ||
-      cycles[0].frequency?.interval_unit !== "MONTH" ||
-      cycles[0].frequency.interval_count !== 1 ||
-      cycles[0].tenure_type !== "REGULAR" ||
-      cycles[0].total_cycles !== 0 ||
-      cycles[0].pricing_scheme?.fixed_price?.currency_code !== currency ||
-      !/^1(?:\.0{1,2})?$/.test(cycles[0].pricing_scheme.fixed_price.value) ||
-      plan.payment_preferences?.auto_bill_outstanding !== false ||
-      (plan.payment_preferences.setup_fee &&
-        Number(plan.payment_preferences.setup_fee.value) !== 0) ||
-      !noTax
-    )
+    if (!validLiveMonthlyPlan(plan, state.productId!, currency))
       throw new Error(`invalid_${currency}_monthly_contract`);
   }
   if (provisionWebhook) {

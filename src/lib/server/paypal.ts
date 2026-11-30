@@ -7,6 +7,11 @@ import { paypalLiveConfig, type PayPalEnvironment } from "../paypal-live";
 import { sha256, secureEqual } from "../wompi-security";
 import { queueDonationNotice } from "./donation-communications";
 import {
+  validLiveMonthlyPlan,
+  paypalLiveEventTypes,
+  paypalLiveWebhookUrl,
+} from "../paypal-provisioning";
+import {
   paypalConfig,
   validatePayPalGift,
   decimalAmount,
@@ -123,6 +128,31 @@ export function createPayPalService(environment: PayPalEnvironment) {
       throw new PaymentError("confirmation_pending", 502);
     }
     return data;
+  }
+  // Read-only check before opening an official-domain review session. This
+  // authenticates with Live PayPal and never provisions or charges anything.
+  async function reviewReady() {
+    await ready();
+    const c = config();
+    const product = process.env.PAYPAL_LIVE_PRODUCT_ID;
+    if (environment !== "production" || !product)
+      throw new PaymentError("review_unavailable", 503);
+    const [usd, eur, hook] = await Promise.all([
+      api(`/v1/billing/plans/${c.plans.USD}`),
+      api(`/v1/billing/plans/${c.plans.EUR}`),
+      api(`/v1/notifications/webhooks/${c.webhookId}`),
+    ]);
+    const subscribed = new Set(
+      (hook?.event_types ?? []).map((event: { name: string }) => event.name),
+    );
+    if (
+      !validLiveMonthlyPlan(usd, product, "USD") ||
+      !validLiveMonthlyPlan(eur, product, "EUR") ||
+      hook?.id !== c.webhookId ||
+      hook.url !== paypalLiveWebhookUrl ||
+      paypalLiveEventTypes.some((name) => !subscribed.has(name))
+    )
+      throw new PaymentError("review_unavailable", 503);
   }
   async function limited(request: Request, action: string) {
     await ready();
@@ -517,7 +547,17 @@ export function createPayPalService(environment: PayPalEnvironment) {
     await sql`INSERT INTO paypal_events(id,event_type) VALUES(${event.id},${event.event_type}) ON CONFLICT(id) DO NOTHING`;
   }
 
-  return { config, ready, limited, create, confirm, status, cancel, events };
+  return {
+    config,
+    ready,
+    reviewReady,
+    limited,
+    create,
+    confirm,
+    status,
+    cancel,
+    events,
+  };
 }
 
 export const {

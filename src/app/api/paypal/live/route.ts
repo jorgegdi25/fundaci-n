@@ -3,6 +3,7 @@ import {
   paypalLiveAccountHost,
 } from "@/lib/paypal-live";
 import { livePayPal } from "@/lib/server/paypal";
+import { paypalReviewAccess } from "@/lib/paypal-live-review";
 import {
   PaymentError,
   requireSameOrigin,
@@ -15,7 +16,13 @@ const noStore = { "Cache-Control": "no-store" };
 
 export async function GET(request: Request) {
   try {
-    if (!paypalLiveCheckoutAllowed(host(request), process.env))
+    if (
+      !paypalLiveCheckoutAllowed(
+        host(request),
+        process.env,
+        paypalReviewAccess(request.headers.get("cookie"), process.env),
+      )
+    )
       return Response.json(
         { configured: false, environment: null },
         { headers: noStore },
@@ -57,7 +64,11 @@ export async function POST(request: Request) {
       throw new PaymentError("invalid_request", 400);
     if (
       action === "create" &&
-      !paypalLiveCheckoutAllowed(host(request), process.env)
+      !paypalLiveCheckoutAllowed(
+        host(request),
+        process.env,
+        paypalReviewAccess(request.headers.get("cookie"), process.env),
+      )
     )
       throw new PaymentError("paypal_live_unavailable", 403);
     await livePayPal.limited(request, action);
