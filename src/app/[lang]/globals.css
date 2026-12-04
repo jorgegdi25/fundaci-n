@@ -755,6 +755,15 @@ div[id] {
   background: var(--purple);
   color: white;
 }
+.donation-frequency-notice {
+  margin: -8px 0 20px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--purple);
+  background: #f3f1f8;
+  color: #37304f;
+  font-size: 1rem;
+  line-height: 1.5;
+}
 .field {
   margin: 18px 0;
 }

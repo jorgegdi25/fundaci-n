@@ -23,6 +23,7 @@ import { CommunitySignup } from "./community-signup";
 import styles from "./donate-page.module.css";
 import { useDonationChannel } from "./donation-channel";
 import { LegacyDonationPage } from "./legacy-donation";
+import type { Frequency } from "@/lib/donations";
 
 // Copy: ajustes DONAR oct 24 2026. Unchanged cause descriptions retain the prior client copy.
 const causes = [
@@ -96,7 +97,13 @@ const causes = [
   },
 ] as const;
 
-export function DonatePage({ lang }: { lang: Lang }) {
+export function DonatePage({
+  lang,
+  initialFrequency = "monthly",
+}: {
+  lang: Lang;
+  initialFrequency?: Frequency;
+}) {
   const es = lang === "es",
     i = es ? 0 : 1;
   const [cause, setCause] = useState("general");
@@ -174,6 +181,7 @@ export function DonatePage({ lang }: { lang: Lang }) {
               missionPage
               selectedCause={cause}
               onCauseChange={setCause}
+              initialFrequency={initialFrequency}
             />
             <div className={styles.paymentMarks}>
               <ShieldCheck size={19} aria-hidden="true" />

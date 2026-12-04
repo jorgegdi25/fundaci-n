@@ -1,5 +1,15 @@
 # PayPal Live · preparación del 18 de noviembre de 2026
 
+## Revisión del pago único · 4 de diciembre de 2026
+
+La consulta de solo lectura encontró dos intentos del día, ambos mensuales de 1 USD, con suscripción en `APPROVAL_PENDING` y sin orden de pago único. Esto identifica el tipo de operación creado; no confirma la causa del rechazo de PayPal ni acredita un pago realizado.
+
+La página privada `/es/prueba-real` (y su versión inglesa) inicia ahora con donación única. El formulario y el resumen muestran explícitamente la frecuencia. La configuración pública conserva su frecuencia inicial anterior.
+
+El servidor devuelve frecuencia, importe y moneda de la operación validada. El botón comprueba ese contrato y exige una orden para el pago único, con `intent=capture` y `vault=false`; una suscripción solo puede utilizarse en el flujo mensual. Las creaciones registran la referencia y el tipo de recurso en los logs, sin direcciones de correo, claves de acceso ni datos de tarjeta.
+
+La comprobación definitiva del cobro, el recibo al donante y el aviso interno requiere un aporte real aprobado. Abrir el botón o crear una suscripción pendiente no valida la entrega de correos.
+
 La publicación pública continúa con el enlace alojado de Wompi. Esta preparación no activa PayPal real al guardar una clave, desplegar una Preview o crear un plan.
 
 ## Separación

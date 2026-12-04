@@ -288,9 +288,19 @@ export function createPayPalService(environment: PayPalEnvironment) {
       subscriptionId = sub.id;
       await sql`UPDATE paypal_gifts SET subscription_id=${subscriptionId},plan_id=${planId},subscription_state=${sub.status} WHERE id=${id}`;
     }
+    console.info("paypal_checkout_created", {
+      environment,
+      giftId: id,
+      frequency: gift.frequency,
+      resourceType: gift.frequency === "once" ? "order" : "subscription",
+      resourceId: orderId ?? subscriptionId,
+    });
     return {
       id,
       access,
+      frequency: gift.frequency,
+      amount: decimalAmount(gift.amount),
+      currency: gift.currency,
       orderId,
       subscriptionId,
       resultPath: giftResultPath(gift.lang, "paypal", id),

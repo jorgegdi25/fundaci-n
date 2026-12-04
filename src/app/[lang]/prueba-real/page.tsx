@@ -41,7 +41,11 @@ export default async function Page({
         alternate={`/${lang === "es" ? "en" : "es"}/prueba-real`}
         preserveFragment
       />
-      {active ? <DonatePage lang={lang} /> : <PayPalReviewEntry lang={lang} />}
+      {active ? (
+        <DonatePage lang={lang} initialFrequency="once" />
+      ) : (
+        <PayPalReviewEntry lang={lang} />
+      )}
       <Footer lang={lang} />
     </>
   );

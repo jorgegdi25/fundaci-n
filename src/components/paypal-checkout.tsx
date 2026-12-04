@@ -8,13 +8,11 @@ import { paypalRequest } from "@/lib/paypal-client";
 import type { PayPalEnvironment } from "@/lib/paypal-live";
 import type { Frequency } from "@/lib/donations";
 import type { PayPalCurrency } from "@/lib/paypal-security";
-type Intent = {
-  id: string;
-  access: string;
-  orderId?: string;
-  subscriptionId?: string;
-  resultPath: string;
-};
+import {
+  paypalCheckoutOptions,
+  readPayPalCheckoutIntent,
+  type PayPalCheckoutIntent as Intent,
+} from "@/lib/paypal-checkout-contract";
 export function PayPalCheckout({
   lang,
   environment = "sandbox",
@@ -64,13 +62,18 @@ export function PayPalCheckout({
     let active = true;
     let button: PayPalButtonsComponent | undefined;
     const controller = new AbortController();
-    function recover() {
+    function recover(error?: unknown) {
       if (!active) return;
       setBusy(false);
       setError(
-        es
-          ? "No pudimos confirmar el aporte. Consulta su estado antes de iniciar otro."
-          : "We could not confirm your gift. Check its status before starting another.",
+        error instanceof Error &&
+          error.message.includes("checkout_contract_mismatch")
+          ? es
+            ? "El tipo de aporte no coincide con el resumen. Recarga la página y revisa si elegiste una donación única o mensual antes de continuar."
+            : "The gift type does not match this summary. Reload the page and check whether you selected a one-time or monthly gift before continuing."
+          : es
+            ? "No pudimos confirmar el aporte. Consulta su estado antes de iniciar otro."
+            : "We could not confirm your gift. Check its status before starting another.",
       );
       dialog.current.reopen();
     }
@@ -90,7 +93,14 @@ export function PayPalCheckout({
             agreeMonthly: monthly,
           },
           environment,
-        ).then((created: Intent) => {
+        ).then((response: unknown) => {
+          const created = readPayPalCheckoutIntent(response, {
+            frequency,
+            amount,
+            currency,
+            lang,
+          });
+          if (!created) throw new Error("checkout_contract_mismatch");
           // The HttpOnly cookie remains a fallback if browser storage is unavailable.
           try {
             sessionStorage.setItem(`alma-paypal-${created.id}`, created.access);
@@ -126,8 +136,7 @@ export function PayPalCheckout({
         components: "buttons",
         currency,
         locale: es ? "es_CO" : "en_US",
-        intent: monthly ? "subscription" : "capture",
-        vault: monthly,
+        ...paypalCheckoutOptions(frequency),
       });
       if (!active || !container.current) return;
       if (!sdk?.Buttons) throw new Error("paypal_unavailable");
@@ -175,8 +184,8 @@ export function PayPalCheckout({
               /* The result page queries PayPal without assuming payment success. */
             }
             window.location.assign(created.resultPath);
-          } catch {
-            recover();
+          } catch (error) {
+            recover(error);
           }
         },
         onCancel: () => {

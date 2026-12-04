@@ -43,6 +43,7 @@ export function DonationForm({
   missionPage = false,
   selectedCause,
   onCauseChange,
+  initialFrequency = "monthly",
 }: {
   lang: Lang;
   cause?: string;
@@ -50,15 +51,16 @@ export function DonationForm({
   missionPage?: boolean;
   selectedCause?: string;
   onCauseChange?: (cause: string) => void;
+  initialFrequency?: Frequency;
 }) {
   const es = lang === "es";
   const channel = useDonationChannel();
   const livePayPal = channel === "paypal-live";
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [frequency, setFrequency] = useState<Frequency>("monthly");
+  const [frequency, setFrequency] = useState<Frequency>(initialFrequency);
   const [amount, setAmount] = useState<number | null>(
-    donationAmounts.monthly[0],
+    donationAmounts[initialFrequency][0],
   );
   const [supportPercentage, setSupportPercentage] = useState(0);
   const [custom, setCustom] = useState("");
@@ -334,6 +336,15 @@ export function DonationForm({
             </button>
           ))}
         </fieldset>
+        <p className="donation-frequency-notice" aria-live="polite">
+          {frequency === "once"
+            ? es
+              ? "Donación única: un solo cobro, sin suscripción."
+              : "One-time gift: one charge, no subscription."
+            : es
+              ? "Donación mensual: cobros automáticos cada mes hasta que la canceles."
+              : "Monthly gift: automatic charges every month until you cancel."}
+        </p>
         <div className="field donation-currency">
           <label htmlFor={`${id}-currency`}>
             {es ? "Moneda y medio de pago" : "Currency and payment method"}
@@ -620,6 +631,18 @@ export function DonationForm({
             : "Your support makes a difference."}
         </h2>
         <dl className="gift-summary">
+          <div>
+            <dt>{es ? "Frecuencia" : "Frequency"}</dt>
+            <dd>
+              {frequency === "once"
+                ? es
+                  ? "Donación única"
+                  : "One-time gift"
+                : es
+                  ? "Mensual recurrente"
+                  : "Recurring monthly gift"}
+            </dd>
+          </div>
           <div>
             <dt>{es ? "Proyecto" : "Project"}</dt>
             <dd>{labels[destination]}</dd>
