@@ -6,6 +6,7 @@ import { PaymentError, cookieName } from "./payments";
 import { paypalLiveConfig, type PayPalEnvironment } from "../paypal-live";
 import { sha256, secureEqual } from "../wompi-security";
 import { queueDonationNotice } from "./donation-communications";
+import { paypalCancellationNotice } from "../paypal-cancellation-notice";
 import {
   validLiveMonthlyPlan,
   paypalLiveEventTypes,
@@ -392,6 +393,9 @@ export function createPayPalService(environment: PayPalEnvironment) {
           ? date(sub.billing_info.next_billing_time)
           : null;
     await database()`UPDATE paypal_gifts SET subscription_state=${sub.status},next_charge_at=${next},provider_updated_at=${updated},cancelled_at=CASE WHEN ${cancelled} THEN COALESCE(cancelled_at,now()) ELSE cancelled_at END WHERE id=${gift.id} AND (provider_updated_at IS NULL OR provider_updated_at<=${updated}::timestamptz) AND (cancelled_at IS NULL OR ${cancelled})`;
+    const cancellationNotice = paypalCancellationNotice(sub, gift);
+    if (cancellationNotice)
+      await queueDonationNotice(cancellationNotice, environment);
     const start = new Date(
         Math.max(
           Date.parse(gift.created_at) - 1000,

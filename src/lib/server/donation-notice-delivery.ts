@@ -53,12 +53,12 @@ export async function flushDonationNotices(
   await sql`UPDATE donation_communications SET needs_review=true
     WHERE first_attempt_at<now()-interval '23 hours'
     AND ((donor_sent_at IS NULL AND donor_skipped=false)
-      OR (foundation_sent_at IS NULL AND COALESCE(payload->>'status','APPROVED') IN ('APPROVED','ABANDONED')))`;
+      OR (foundation_sent_at IS NULL AND COALESCE(payload->>'status','APPROVED') IN ('APPROVED','ABANDONED','CANCELLED')))`;
   const rows =
     await sql`UPDATE donation_communications SET lease_id=${leaseId},lease_until=now()+interval '5 minutes',first_attempt_at=COALESCE(first_attempt_at,now()),attempts=attempts+1
     WHERE event_key IN (SELECT event_key FROM donation_communications WHERE needs_review=false AND (${eventKey}::text IS NULL OR event_key=${eventKey}) AND next_attempt_at<=now() AND (lease_until IS NULL OR lease_until<now())
       AND ((donor_sent_at IS NULL AND donor_skipped=false)
-        OR (foundation_sent_at IS NULL AND COALESCE(payload->>'status','APPROVED') IN ('APPROVED','ABANDONED')))
+        OR (foundation_sent_at IS NULL AND COALESCE(payload->>'status','APPROVED') IN ('APPROVED','ABANDONED','CANCELLED')))
       ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 5)
     RETURNING event_key,payload,donor_sent_at,donor_skipped,foundation_sent_at`;
   let processed = 0;
@@ -79,10 +79,17 @@ export async function flushDonationNotices(
               THEN 'ABANDONED' ELSE a.status END AS status
               FROM donation_attempts a JOIN donation_intents d ON d.id=a.intent_id
               WHERE a.reference=${notice.reference} AND d.environment='sandbox'`
-          : await sql`SELECT p.status FROM paypal_payments p JOIN paypal_gifts g ON g.id=p.gift_id WHERE p.id=${notice.reference} AND g.environment=${environment}`;
+          : status === "CANCELLED"
+            ? await sql`SELECT subscription_state AS status FROM paypal_gifts
+                WHERE subscription_id=${notice.reference} AND environment=${environment}
+                AND frequency='monthly' AND cancelled_at IS NOT NULL
+                AND amount=${notice.amountMinor} AND currency=${notice.currency}`
+            : await sql`SELECT p.status FROM paypal_payments p JOIN paypal_gifts g ON g.id=p.gift_id WHERE p.id=${notice.reference} AND g.environment=${environment}`;
       if (
         state[0]?.status !==
-        (notice.provider === "wompi" ? status : "COMPLETED")
+        (notice.provider === "wompi" || status === "CANCELLED"
+          ? status
+          : "COMPLETED")
       ) {
         await sql`UPDATE donation_communications SET needs_review=true WHERE event_key=${row.event_key} AND lease_id=${leaseId}`;
         continue;
@@ -93,7 +100,8 @@ export async function flushDonationNotices(
           (audience === "donor" && row.donor_skipped) ||
           (audience === "foundation" &&
             status !== "APPROVED" &&
-            status !== "ABANDONED")
+            status !== "ABANDONED" &&
+            status !== "CANCELLED")
         )
           continue;
         const result = await deliverDonationEmail(

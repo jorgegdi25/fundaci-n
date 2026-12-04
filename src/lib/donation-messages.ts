@@ -10,7 +10,7 @@ export const wompiTransactionStatuses = [
   "VOIDED",
 ] as const;
 export type WompiTransactionStatus = (typeof wompiTransactionStatuses)[number];
-type NoticeStatus = WompiTransactionStatus | "ABANDONED";
+type NoticeStatus = WompiTransactionStatus | "ABANDONED" | "CANCELLED";
 type Audience = "donor" | "foundation";
 
 export type DonationNotice = {
@@ -35,7 +35,7 @@ export function donationNoticeKey(gift: DonationNotice) {
 }
 
 function intendedAudience(status: NoticeStatus, audience: Audience) {
-  if (status === "APPROVED") return true;
+  if (status === "APPROVED" || status === "CANCELLED") return true;
   return audience === (status === "ABANDONED" ? "foundation" : "donor");
 }
 
@@ -62,10 +62,13 @@ export function validNotice(input: unknown): DonationNotice | null {
     !Number.isFinite(Date.parse(v.occurredAt)) ||
     (v.email !== null && donationEmail(v.email) !== v.email) ||
     (v.status !== undefined &&
-      (v.provider !== "wompi" ||
-        ![...wompiTransactionStatuses, "ABANDONED"].includes(
-          v.status as NoticeStatus,
-        ))) ||
+      (v.provider === "paypal"
+        ? v.status !== "CANCELLED" ||
+          v.frequency !== "monthly" ||
+          !/^I-[A-Z0-9]{8,24}$/.test(v.reference)
+        : ![...wompiTransactionStatuses, "ABANDONED"].includes(
+            v.status as WompiTransactionStatus | "ABANDONED",
+          ))) ||
     (v.status === "ABANDONED" && (v.frequency !== "monthly" || !v.email))
   )
     return null;
@@ -98,6 +101,7 @@ export function donationMessage(input: DonationNotice, audience: Audience) {
   const es = gift.lang === "es";
   const test = gift.environment === "sandbox";
   const status = gift.status ?? "APPROVED";
+  const cancelled = status === "CANCELLED";
   const names = {
     general: es ? "Fondo General" : "General Fund",
     "el-cairo": "El Cairo",
@@ -163,6 +167,19 @@ export function donationMessage(input: DonationNotice, audience: Audience) {
           "A test monthly gift was left incomplete.",
           "The time to authorize this gift expired. The attempt was recorded without starting a charge.",
         ],
+    CANCELLED: es
+      ? [
+          audience === "foundation"
+            ? "Aporte mensual de PayPal cancelado."
+            : "Tu aporte mensual de PayPal está cancelado.",
+          "PayPal confirmó la cancelación de futuros aportes. Un pago que ya esté en proceso puede completarse.",
+        ]
+      : [
+          audience === "foundation"
+            ? "Monthly PayPal gift cancelled."
+            : "Your monthly PayPal gift is cancelled.",
+          "PayPal confirmed cancellation of future gifts. A payment already processing may still complete.",
+        ],
   };
   const approvedTitle = test
     ? sandboxApprovedTitle
@@ -175,9 +192,13 @@ export function donationMessage(input: DonationNotice, audience: Audience) {
         : "Thank you from the heart! Your gift was approved.";
   const title = status === "APPROVED" ? approvedTitle : statusCopy[status][0];
   const warning = !test
-    ? es
-      ? "Este mensaje confirma un pago. No es un certificado tributario ni acredita que el registro SARLAFT esté completado."
-      : "This message confirms a payment. It is not a tax certificate and does not confirm completion of SARLAFT registration."
+    ? cancelled
+      ? es
+        ? "Confirmación de cancelación de la suscripción mensual."
+        : "Monthly subscription cancellation confirmation."
+      : es
+        ? "Este mensaje confirma un pago. No es un certificado tributario ni acredita que el registro SARLAFT esté completado."
+        : "This message confirms a payment. It is not a tax certificate and does not confirm completion of SARLAFT registration."
     : es
       ? "PRUEBA SANDBOX: no se ha movido dinero real. Este mensaje no es un certificado tributario."
       : "SANDBOX TEST: no real money has moved. This message is not a tax certificate.";
@@ -198,25 +219,48 @@ export function donationMessage(input: DonationNotice, audience: Audience) {
       es ? "Medio de pago" : "Payment provider",
       gift.provider === "wompi" ? "Wompi" : "PayPal",
     ],
-    [es ? "Referencia" : "Reference", gift.reference],
-  ];
-  const explanation = !test
-    ? audience === "foundation"
-      ? es
-        ? "PayPal confirmó este aporte. El pago y el registro SARLAFT se verifican por separado."
-        : "PayPal confirmed this gift. Payment and SARLAFT registration are verified separately."
-      : es
-        ? "Para registrar tu aporte, completa el formulario de participantes y declaración de origen de fondos (SARLAFT) de la fundación. Si solicitaste certificado, este registro permite tramitarlo."
-        : "To register your gift, complete the foundation’s participant registration and declaration of source of funds form (SARLAFT). If you requested a certificate, this registration is needed to process it. The current form is in Spanish."
-    : status !== "APPROVED"
-      ? statusCopy[status][1]
-      : audience === "foundation"
+    [
+      cancelled
         ? es
-          ? "La pasarela confirmó este aporte de prueba. El pago y el registro SARLAFT se verifican por separado; este mensaje no acredita que el formulario esté completado."
-          : "The payment provider confirmed this test gift. Payment and SARLAFT registration are verified separately; this message does not confirm that the form has been completed."
+          ? "Suscripción"
+          : "Subscription"
         : es
-          ? "Para registrar una donación real y tramitar un certificado, si lo solicitaste, la fundación requiere completar el formulario de participantes y declaración de origen de fondos (SARLAFT). En esta prueba puedes revisar el formulario, sin enviar datos ficticios ni información personal al registro real."
-          : "To register a real gift and process a certificate, if requested, the foundation requires the participant registration and declaration of source of funds form (SARLAFT). For this test, review the form without submitting fictitious or personal information to the real register. The current form is in Spanish.";
+          ? "Referencia"
+          : "Reference",
+      gift.reference,
+    ],
+    ...(cancelled
+      ? [
+          [
+            es ? "Cancelación confirmada" : "Cancellation confirmed",
+            new Intl.DateTimeFormat(es ? "es-CO" : "en-US", {
+              dateStyle: "long",
+              timeStyle: "short",
+              timeZone: "America/Bogota",
+            }).format(new Date(gift.occurredAt)),
+          ],
+        ]
+      : []),
+  ];
+  const explanation = cancelled
+    ? statusCopy.CANCELLED[1]
+    : !test
+      ? audience === "foundation"
+        ? es
+          ? "PayPal confirmó este aporte. El pago y el registro SARLAFT se verifican por separado."
+          : "PayPal confirmed this gift. Payment and SARLAFT registration are verified separately."
+        : es
+          ? "Para registrar tu aporte, completa el formulario de participantes y declaración de origen de fondos (SARLAFT) de la fundación. Si solicitaste certificado, este registro permite tramitarlo."
+          : "To register your gift, complete the foundation’s participant registration and declaration of source of funds form (SARLAFT). If you requested a certificate, this registration is needed to process it. The current form is in Spanish."
+      : status !== "APPROVED"
+        ? statusCopy[status][1]
+        : audience === "foundation"
+          ? es
+            ? "La pasarela confirmó este aporte de prueba. El pago y el registro SARLAFT se verifican por separado; este mensaje no acredita que el formulario esté completado."
+            : "The payment provider confirmed this test gift. Payment and SARLAFT registration are verified separately; this message does not confirm that the form has been completed."
+          : es
+            ? "Para registrar una donación real y tramitar un certificado, si lo solicitaste, la fundación requiere completar el formulario de participantes y declaración de origen de fondos (SARLAFT). En esta prueba puedes revisar el formulario, sin enviar datos ficticios ni información personal al registro real."
+            : "To register a real gift and process a certificate, if requested, the foundation requires the participant registration and declaration of source of funds form (SARLAFT). For this test, review the form without submitting fictitious or personal information to the real register. The current form is in Spanish.";
   const approvedLinks = [
     [
       test

@@ -79,3 +79,11 @@ El usuario solicitó realizar el recorrido completo en el dominio oficial con su
 - Después del pago confirmado se muestra el registro SARLAFT y el enlace personal de gestión. Hay que guardar ese enlace para consultar o cancelar el aporte mensual; el acceso autenticado de un aporte existente sigue disponible cuando venza la invitación de revisión.
 
 La validación con una tarjeta real la realiza su titular. Revisar pago único y mensual, USD/EUR, español/inglés, recepción del correo, estado de la suscripción y cancelación confirmada por PayPal. Registrar estos resultados por separado de las comprobaciones de configuración.
+
+### Correo de cancelación mensual — 4 de diciembre de 2026
+
+La cancelación confirmada por la API de PayPal genera un aviso al correo del suscriptor y otro a `misiones@fundacionalmaarcoiris.org`, con el logo oficial y el idioma del aporte. El mismo recorrido cubre las cancelaciones desde el enlace personal, las detectadas al consultar el estado y las notificadas por el webhook firmado de PayPal.
+
+Solo se admite `CANCELLED` para una suscripción mensual cuyo titular, plan, importe y moneda coincidan con el aporte guardado. El envío vuelve a comprobar el estado cancelado de esa suscripción en la base correspondiente. Se reutilizan la cola y los reintentos existentes: la clave única por suscripción/cancelación y las claves de Resend por destinatario evitan duplicar avisos. No se crea una migración ni se alteran las credenciales o la habilitación del checkout público.
+
+El correo comunica la cancelación de futuros aportes y la posibilidad de que termine un cobro que ya esté en proceso. No anuncia un nuevo pago, una devolución ni un registro SARLAFT completado. Las pruebas automatizadas usan recursos y correos ficticios, sin enviar mensajes reales. La recepción efectiva por el donante y la fundación debe comprobarse cuando la titular autorice y cancele la suscripción de validación Live.
