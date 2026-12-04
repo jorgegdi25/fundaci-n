@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   consentCommand,
-  linkMeasurement,
+  linkMeasurements,
   measurementPath,
   parseMeasurementConsent,
   readMeasurementConsent,
@@ -65,19 +65,19 @@ export function SiteMeasurement({
           ? event.target.closest("a[href]")
           : null;
       if (!(target instanceof HTMLAnchorElement)) return;
-      const measured = linkMeasurement(
+      const measurements = linkMeasurements(
         target.href,
         target.getAttribute("data-measure-event"),
       );
-      if (!measured) return;
-      trackEvent(measured.event, {
-        ...("fields" in measured ? measured.fields : {}),
-        placement: target.closest("footer")
-          ? "footer"
-          : target.closest("header")
-            ? "header"
-            : "content",
-      });
+      for (const measured of measurements)
+        trackEvent(measured.event, {
+          ...("fields" in measured ? measured.fields : {}),
+          placement: target.closest("footer")
+            ? "footer"
+            : target.closest("header")
+              ? "header"
+              : "content",
+        });
     }
     syncConsent();
     window.addEventListener("alma-consent-updated", syncConsent);

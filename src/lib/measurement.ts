@@ -106,6 +106,8 @@ export function trackEvent(event: MeasurementEvent, fields: EventFields = {}) {
       page_path: page,
       page_location: window.location.origin + page,
       language: page.startsWith("/en") ? "en" : "es",
+      analytics_consent: consent.analytics ? "granted" : "denied",
+      marketing_consent: consent.marketing ? "granted" : "denied",
       payment_provider: fields.payment_provider,
       donation_frequency: fields.donation_frequency,
       project: fields.project,
@@ -151,6 +153,20 @@ export function linkMeasurement(href: string, action: string | null) {
       },
     } as const;
   return null;
+}
+
+export function linkMeasurements(href: string, action: string | null) {
+  const measured = linkMeasurement(href, action);
+  if (!measured) return [];
+  const destination = linkMeasurement(href, null);
+  // A volunteer enquiry can also open WhatsApp. Keep its semantic event while
+  // emitting exactly one whatsapp_click for the shared Ads conversion.
+  if (
+    measured.event !== "whatsapp_click" &&
+    destination?.event === "whatsapp_click"
+  )
+    return [measured, destination];
+  return [measured];
 }
 
 export function trackCompletedDonation(gift: {

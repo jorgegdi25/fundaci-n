@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-04",
+  "source": "Códigos de conversión facilitados por Paqui en el correo compartido por el usuario.",
+  "container": "GTM-5WPWPG67",
+  "status": "Configuración preparada para revisión. Etiquetas no creadas ni publicadas en GTM: webmaster@fundacionalmaarcoiris.org solo dispone del contenedor anterior GTM-KBQZZQ26.",
+  "format": "Ficha de configuración para la interfaz de GTM; no es un archivo de importación de contenedor.",
+  "googleAdsDestination": "AW-18573355247",
+  "existingInstallation": "Conservar una única instalación GTM-5WPWPG67 y la etiqueta base de Ads existente. No añadir gtag.js ni pegar los fragmentos de conversión en el head de todas las páginas.",
+  "dataLayerVariables": [
+    { "name": "DLV - marketing_consent", "type": "Variable de capa de datos", "dataLayerVariableName": "marketing_consent", "version": 2 },
+    { "name": "DLV - payment_provider", "type": "Variable de capa de datos", "dataLayerVariableName": "payment_provider", "version": 2 }
+  ],
+  "conversions": [
+    {
+      "name": "Inicio donación",
+      "tagName": "Ads - Inicio donación - Wompi",
+      "tagType": "Seguimiento de conversiones de Google Ads",
+      "conversionId": "18573355247",
+      "conversionLabel": "xNpCCNbipsUdEO_Ru5hF",
+      "sendTo": "AW-18573355247/xNpCCNbipsUdEO_Ru5hF",
+      "trigger": {
+        "name": "CE - donation_started - Wompi - Publicidad aceptada",
+        "type": "Evento personalizado",
+        "eventName": "donation_started",
+        "regularExpression": false,
+        "filters": [
+          { "variable": "DLV - payment_provider", "operator": "es igual a", "value": "wompi" },
+          { "variable": "DLV - marketing_consent", "operator": "es igual a", "value": "granted" },
+          { "variable": "Page Hostname", "operator": "coincide con RegEx", "value": "^(www\\.)?fundacionalmaarcoiris\\.org$" }
+        ]
+      },
+      "scope": "Clic en los enlaces públicos Continuar con Wompi / Continue to Wompi que llevan a checkout.wompi.co/l/bfXo9h, en cualquier página e idioma.",
+      "meaning": "Inicio del proceso de donación. No demuestra un pago aprobado.",
+      "firing": "Una vez por evento. No añadir un segundo activador de clic para la misma acción.",
+      "conversionValue": null,
+      "currencyCode": null,
+      "transactionId": null
+    },
+    {
+      "name": "Botón Whatsapp",
+      "tagName": "Ads - Botón Whatsapp - Todos los accesos",
+      "tagType": "Seguimiento de conversiones de Google Ads",
+      "conversionId": "18573355247",
+      "conversionLabel": "6haOCNnipsUdEO_Ru5hF",
+      "sendTo": "AW-18573355247/6haOCNnipsUdEO_Ru5hF",
+      "trigger": {
+        "name": "CE - whatsapp_click - Publicidad aceptada",
+        "type": "Evento personalizado",
+        "eventName": "whatsapp_click",
+        "regularExpression": false,
+        "filters": [
+          { "variable": "DLV - marketing_consent", "operator": "es igual a", "value": "granted" },
+          { "variable": "Page Hostname", "operator": "coincide con RegEx", "value": "^(www\\.)?fundacionalmaarcoiris\\.org$" }
+        ]
+      },
+      "scope": "Todos los enlaces a wa.me, api.whatsapp.com y chat.whatsapp.com, incluidos el botón flotante, pie, comunidades y consultas de voluntariado, en español e inglés.",
+      "meaning": "Apertura de WhatsApp. No acredita que se haya enviado un mensaje ni completado una inscripción.",
+      "firing": "Una vez por evento. Los accesos de voluntariado conservan volunteer_information, pero esta etiqueta solo usa whatsapp_click; no añadir volunteer_information como segundo activador de esta conversión.",
+      "conversionValue": null,
+      "currencyCode": null,
+      "transactionId": null
+    }
+  ],
+  "consent": {
+    "required": "Publicidad aceptada: marketing_consent = granted y ad_storage = granted. Solo aceptar analítica no autoriza estas conversiones publicitarias.",
+    "additionalTagConsent": ["ad_storage"],
+    "defaults": "Se conservan los consentimientos denegados por defecto y la carga del contenedor solo tras una elección opcional del visitante.",
+    "userData": "ad_user_data permanece denied; no se habilitan conversiones mejoradas ni detección de datos personales. Revisar los diagnósticos del destino con Sembox; esta configuración no cambia las preferencias de consentimiento existentes.",
+    "payload": "No usar Click URL ni campos de formularios. Los eventos incluyen ruta saneada, idioma, ubicación del enlace, contexto directo/comunidad y el consentimiento actual; no contienen teléfonos, mensajes, enlaces de invitación ni tokens privados."
+  },
+  "publicationSteps": [
+    "Acceder al contenedor GTM-5WPWPG67, no al contenedor anterior.",
+    "Crear las dos variables de capa de datos y habilitar Page Hostname si no aparece disponible.",
+    "Crear cada activador con el nombre exacto del evento y todos sus filtros.",
+    "Crear las dos etiquetas de Google Ads con el ID numérico y sus respectivas etiquetas de conversión. Dejar valor, moneda e ID de transacción vacíos para estos clics; no se suministraron valores económicos.",
+    "Mantener las comprobaciones integradas de consentimiento y exigir adicionalmente ad_storage. No añadir otra etiqueta base ni activar conversiones mejoradas.",
+    "Antes de publicar, comprobar los dos idiomas y las preferencias de cookies con Vista previa de GTM / Tag Assistant. Un clic debe activar una sola vez su conversión y cargar una página no debe activar ninguna de estas dos.",
+    "Publicar únicamente después de revisar el espacio de trabajo y contar con autorización para activar estas conversiones en la web pública."
+  ],
+  "checksPending": [
+    "Acceso de edición al contenedor nuevo y autorización de publicación.",
+    "Validación de activadores y consentimiento en Tag Assistant.",
+    "Comprobación del diagnóstico de cada acción en Google Ads con Sembox; una prueba de clic no demuestra por sí sola atribución a una campaña."
+  ],
+  "references": [
+    "https://support.google.com/tagmanager/answer/6105160?hl=es",
+    "https://support.google.com/tagmanager/answer/7679219?hl=es"
+  ]
+}

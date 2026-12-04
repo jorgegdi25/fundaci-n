@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   consentCommand,
   linkMeasurement,
+  linkMeasurements,
   measurementHost,
   measurementPath,
   parseMeasurementConsent,
@@ -128,6 +129,10 @@ test("measurement requires consent and counts only verified real gifts once", ()
       "donation_completed",
     );
     assert.equal((browser.dataLayer[0] as { value: number }).value, 49900);
+    assert.equal(
+      (browser.dataLayer[0] as { marketing_consent: string }).marketing_consent,
+      "denied",
+    );
     trackCompletedDonation({
       ...gift,
       provider: "paypal",
@@ -170,5 +175,81 @@ test("measurement requires consent and counts only verified real gifts once", ()
     Reflect.deleteProperty(globalThis, "window");
     Reflect.deleteProperty(globalThis, "localStorage");
     Reflect.deleteProperty(globalThis, "sessionStorage");
+  }
+});
+
+test("all WhatsApp destinations include one common click even on volunteer enquiry buttons", () => {
+  for (const destination of [
+    "https://wa.me/573044989707?text=private-message",
+    "https://api.whatsapp.com/send?phone=573044989707&text=private-message",
+    "https://chat.whatsapp.com/private-invitation",
+  ]) {
+    for (const action of [null, "volunteer_information"]) {
+      const events = linkMeasurements(destination, action);
+      assert.equal(
+        events.filter(({ event }) => event === "whatsapp_click").length,
+        1,
+      );
+      assert.equal(
+        events.filter(({ event }) => event === "volunteer_information").length,
+        action ? 1 : 0,
+      );
+      assert.doesNotMatch(
+        JSON.stringify(events),
+        /573044989707|private-message|private-invitation/,
+      );
+    }
+  }
+  assert.deepEqual(
+    linkMeasurements("mailto:x@example.test", "volunteer_application"),
+    [{ event: "volunteer_application" }],
+  );
+  assert.equal(linkMeasurements("https://example.test", null).length, 0);
+});
+
+test("public Wompi buttons emit one start event and never a completed donation", () => {
+  for (const destination of [
+    "https://checkout.wompi.co/l/bfXo9h",
+    "https://checkout.wompi.co/l/bfXo9h?reference=private",
+  ]) {
+    const events = linkMeasurements(destination, null);
+    assert.deepEqual(events, [
+      {
+        event: "donation_started",
+        fields: { payment_provider: "wompi", donation_frequency: "once" },
+      },
+    ]);
+    assert.doesNotMatch(JSON.stringify(events), /private|donation_completed/);
+  }
+});
+
+test("each event carries current consent and stops when all optional categories are rejected", () => {
+  let consent = { analytics: false, marketing: true };
+  const browser = {
+    location: {
+      hostname: "fundacionalmaarcoiris.org",
+      pathname: "/en/donate",
+      origin: "https://fundacionalmaarcoiris.org",
+    },
+    dataLayer: [] as any[],
+  };
+  Object.assign(globalThis, {
+    window: browser,
+    localStorage: { getItem: () => JSON.stringify(consent) },
+  });
+  try {
+    assert.equal(trackEvent("whatsapp_click"), true);
+    assert.equal(browser.dataLayer[0].marketing_consent, "granted");
+    assert.equal(browser.dataLayer[0].analytics_consent, "denied");
+    assert.equal(browser.dataLayer[0].language, "en");
+    consent = { analytics: true, marketing: false };
+    assert.equal(trackEvent("whatsapp_click"), true);
+    assert.equal(browser.dataLayer[1].marketing_consent, "denied");
+    consent = { analytics: false, marketing: false };
+    assert.equal(trackEvent("whatsapp_click"), false);
+    assert.equal(browser.dataLayer.length, 2);
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+    Reflect.deleteProperty(globalThis, "localStorage");
   }
 });
