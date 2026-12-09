@@ -71,7 +71,7 @@ Pendientes antes del lanzamiento público: validar un pago autorizado, su cuenta
 El usuario solicitó realizar el recorrido completo en el dominio oficial con su tarjeta y su propio correo, incluyendo una suscripción mensual y su cancelación. La ruta `/{lang}/prueba-real` no se incorpora al menú ni al sitemap y lleva `noindex` y `no-referrer`.
 
 - El enlace de invitación lleva una clave aleatoria exclusiva de revisión en el fragmento; no se guarda en Git ni se envía como parte de la URL HTTP. Al pulsar «Abrir prueba real», un POST de mismo origen comprueba la clave y su vencimiento y crea una cookie firmada, HttpOnly, Secure y SameSite=Lax. Después se retira el fragmento.
-- `PAYPAL_LIVE_REVIEW_TOKEN` y `PAYPAL_LIVE_REVIEW_EXPIRES_AT` configuran la invitación. La cookie vence, como máximo, a las 23 horas y el servidor también comprueba la fecha absoluta. Rotar la clave revoca las sesiones anteriores.
+- `PAYPAL_LIVE_REVIEW_TOKEN` y `PAYPAL_LIVE_REVIEW_EXPIRES_AT` configuran la invitación. Desde la ampliación solicitada el 9 de diciembre, la cookie dura hasta 30 días y nunca sobrepasa el vencimiento absoluto de la invitación, que el servidor también comprueba. Rotar la clave revoca las sesiones anteriores.
 - `PAYPAL_LIVE_CHECKOUT_STAGE=review` conserva Wompi para el visitante público. Solo una sesión de revisión válida puede crear aportes Live en el dominio oficial. El API vuelve a verificar el acceso; no basta con modificar la interfaz.
 - Antes de abrir esa sesión, el servidor comprueba OAuth, ambos planes canónicos mensuales USD/EUR sin cargos adicionales, el webhook registrado y el marcador de la base Live. Son comprobaciones de lectura: no crean ni capturan pagos.
 - Para la prueba completa solicitada, `PAYPAL_LIVE_EMAILS_ENABLED=public` envía al correo del pagador confirmado por PayPal y a `misiones@fundacionalmaarcoiris.org`. Esta opción de correo no activa el checkout público. La fecha de inicio de correo excluye los pagos anteriores a la habilitación.
@@ -79,6 +79,8 @@ El usuario solicitó realizar el recorrido completo en el dominio oficial con su
 - Después del pago confirmado se muestra el registro SARLAFT y el enlace personal de gestión. Hay que guardar ese enlace para consultar o cancelar el aporte mensual; el acceso autenticado de un aporte existente sigue disponible cuando venza la invitación de revisión.
 
 La validación con una tarjeta real la realiza su titular. Revisar pago único y mensual, USD/EUR, español/inglés, recepción del correo, estado de la suscripción y cancelación confirmada por PayPal. Registrar estos resultados por separado de las comprobaciones de configuración.
+
+El 9 de diciembre el usuario solicitó más tiempo para que la clienta pueda probar sin hacerlo al recibir el enlace. Se conserva la clave de la invitación compartida y se amplía únicamente su fecha absoluta a 30 días desde la renovación. La sesión también admite hasta 30 días, limitada siempre por esa fecha. El acceso continúa siendo privado por enlace y no habilita PayPal para el visitante sin sesión. La ampliación no crea suscripciones ni modifica o cancela las existentes.
 
 ### Correo de cancelación mensual — 4 de diciembre de 2026
 

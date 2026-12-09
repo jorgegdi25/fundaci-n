@@ -58,6 +58,47 @@ test("official-domain review requires a valid, unexpired session; an invitation 
   assert.equal(paypalReviewAccess(tampered, env, now), false);
 });
 
+test("a review session lasts up to 30 days without extending the invitation deadline", () => {
+  const day = 24 * 60 * 60 * 1000;
+  const longReview = {
+    ...env,
+    PAYPAL_LIVE_REVIEW_EXPIRES_AT: new Date(now + 30 * day).toISOString(),
+  };
+  const cookie = issuePayPalReviewCookie(secret, longReview, now)!;
+  assert.match(cookie, /Max-Age=2592000$/);
+  assert.equal(paypalReviewAccess(cookie, longReview, now + 29 * day), true);
+  assert.equal(paypalReviewAccess(cookie, longReview, now + 30 * day), false);
+  assert.equal(
+    issuePayPalReviewCookie(secret, longReview, now + 30 * day),
+    null,
+  );
+  const lastHour = issuePayPalReviewCookie(
+    secret,
+    longReview,
+    now + 30 * day - 60 * 60 * 1000,
+  )!;
+  assert.match(lastHour, /Max-Age=3600$/);
+  const laterDeadline = {
+    ...env,
+    PAYPAL_LIVE_REVIEW_EXPIRES_AT: new Date(now + 60 * day).toISOString(),
+  };
+  assert.match(
+    issuePayPalReviewCookie(secret, laterDeadline, now)!,
+    /Max-Age=2592000$/,
+  );
+  assert.equal(
+    paypalReviewAccess(
+      cookie,
+      {
+        ...longReview,
+        PAYPAL_LIVE_REVIEW_TOKEN: "b".repeat(64),
+      },
+      now,
+    ),
+    false,
+  );
+});
+
 test("readiness rejects inactive plans, wrong currency or cadence and additional charges", () => {
   const plan = {
     product_id: "product-fixture",

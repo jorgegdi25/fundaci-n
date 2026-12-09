@@ -57,7 +57,7 @@ export function issuePayPalReviewCookie(
   )
     return null;
   const maxAge = Math.min(
-    23 * 60 * 60,
+    30 * 24 * 60 * 60,
     Math.floor((settings.expires - now) / 1000),
   );
   return `${paypalReviewCookieName}=${sessionValue(settings.secret, settings.expires)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
