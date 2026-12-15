@@ -283,13 +283,17 @@ export function Footer({
                 ? es
                   ? "Vista previa · Contenido en revisión · Sin cobros reales"
                   : "Preview · Content under review · No real payments"
-                : channel === "paypal-live"
+                : channel === "live"
                   ? es
-                    ? "Donaciones procesadas en PayPal · Pagos reales"
-                    : "Donations processed by PayPal · Real payments"
-                  : es
-                    ? "Donaciones procesadas en la plataforma de Wompi"
-                    : "Donations processed on Wompi’s platform"}
+                    ? "Donaciones procesadas en Wompi y PayPal · Pagos reales"
+                    : "Donations processed by Wompi and PayPal · Real payments"
+                  : channel === "paypal-live"
+                    ? es
+                      ? "Donaciones procesadas en PayPal · Pagos reales"
+                      : "Donations processed by PayPal · Real payments"
+                    : es
+                      ? "Donaciones procesadas en la plataforma de Wompi"
+                      : "Donations processed on Wompi’s platform"}
           </p>
         </div>
       </footer>

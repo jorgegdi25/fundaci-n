@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { href } from "@/lib/i18n";
 import { DonatePage } from "@/components/donate-page";
 import { PayPalReviewEntry } from "@/components/paypal-review-entry";
 import { Header, Footer } from "@/components/site-shell";
@@ -28,6 +29,13 @@ export default async function Page({
   const { lang } = await params;
   if (lang !== "es" && lang !== "en") notFound();
   const requestHeaders = await headers();
+  if (
+    routedDonationChannel(
+      requestHeaders.get("host"),
+      requestHeaders.get("cookie"),
+    ) === "live"
+  )
+    redirect(`${href(lang, "donate")}#donar-formulario`);
   const active =
     process.env.PAYPAL_LIVE_CHECKOUT_STAGE === "review" &&
     routedDonationChannel(

@@ -1,4 +1,5 @@
 import { donationEmail } from "./donations.ts";
+import { liveFeatureEnabled } from "./live-stages.ts";
 
 // Transactional copy based on the November client brief. No automatic tax
 // certificate, tax benefit or completed SARLAFT registration is promised.
@@ -445,7 +446,7 @@ export async function deliverDonationEmail(
     Date.parse(valid.occurredAt) < c.start ||
     (valid.environment === "production" &&
       valid.provider === "wompi" &&
-      env.WOMPI_LIVE_EMAILS_ENABLED !== "review")
+      !liveFeatureEnabled(env.WOMPI_LIVE_EMAILS_ENABLED))
   )
     return { status: "disabled" as const };
   if (

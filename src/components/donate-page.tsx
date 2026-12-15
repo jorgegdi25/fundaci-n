@@ -202,13 +202,17 @@ export function DonatePage({
               </span>
             </div>
             <p className={styles.testNote}>
-              {channel === "paypal-live"
+              {channel === "live"
                 ? es
-                  ? "PayPal procesa pagos reales en USD o EUR. El registro de aportantes se completa por separado."
-                  : "PayPal processes real payments in USD or EUR. Contributor registration is completed separately."
-                : es
-                  ? "En esta versión de pruebas no se mueve dinero real ni se emiten certificados tributarios."
-                  : "This test version moves no real money and issues no tax certificates."}
+                  ? "Wompi procesa pagos reales en COP y PayPal en USD o EUR. El registro de aportantes se completa por separado."
+                  : "Wompi processes real payments in COP and PayPal in USD or EUR. Contributor registration is completed separately."
+                : channel === "paypal-live"
+                  ? es
+                    ? "PayPal procesa pagos reales en USD o EUR. El registro de aportantes se completa por separado."
+                    : "PayPal processes real payments in USD or EUR. Contributor registration is completed separately."
+                  : es
+                    ? "En esta versión de pruebas no se mueve dinero real ni se emiten certificados tributarios."
+                    : "This test version moves no real money and issues no tax certificates."}
             </p>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { secureEqual } from "@/lib/wompi-security";
+import { liveFeatureEnabled } from "@/lib/live-stages";
 import { withLiveWompi } from "@/lib/server/wompi-context";
 import { runWompiMonthly } from "@/lib/server/wompi-monthly";
 import { flushDonationNotices } from "@/lib/server/donation-notice-delivery";
@@ -10,7 +11,7 @@ export async function GET(request: Request) {
     !secureEqual(request.headers.get("authorization") ?? "", `Bearer ${secret}`)
   )
     return new Response("Unauthorized", { status: 401 });
-  if (process.env.WOMPI_LIVE_RECURRING_ENABLED !== "review")
+  if (!liveFeatureEnabled(process.env.WOMPI_LIVE_RECURRING_ENABLED))
     return Response.json({ enabled: false, processed: 0 });
   try {
     return await withLiveWompi(async () => {

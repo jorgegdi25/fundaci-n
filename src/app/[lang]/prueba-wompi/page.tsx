@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { href } from "@/lib/i18n";
+import { publicDonationsEnabled } from "@/lib/public-donations";
 import { WompiReviewForm } from "@/components/wompi-review-form";
 import { PayPalReviewEntry } from "@/components/paypal-review-entry";
 import { Header, Footer } from "@/components/site-shell";
@@ -30,6 +32,8 @@ export default async function Page({
   const { lang } = await params;
   if (lang !== "es" && lang !== "en") notFound();
   const h = await headers();
+  if (publicDonationsEnabled(h.get("host"), process.env))
+    redirect(`${href(lang, "donate")}#donar-formulario`);
   const active =
     wompiLiveHost(h.get("host"), process.env) &&
     wompiReviewAccess(h.get("cookie"), process.env) &&

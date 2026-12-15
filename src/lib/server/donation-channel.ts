@@ -2,11 +2,13 @@ import "server-only";
 import { donationChannel } from "../donation-channel";
 import { paypalLiveCheckoutAllowed, paypalLiveConfig } from "../paypal-live";
 import { paypalReviewAccess } from "../paypal-live-review";
+import { publicDonationsEnabled } from "../public-donations";
 
 export function routedDonationChannel(
   host: string | null,
   cookie?: string | null,
 ) {
+  if (publicDonationsEnabled(host, process.env)) return "live" as const;
   if (
     paypalLiveCheckoutAllowed(
       host,

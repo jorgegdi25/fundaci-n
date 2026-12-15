@@ -116,8 +116,9 @@ export function wompiLiveCheckoutAllowed(request: Request, env: Env) {
       request.headers.get("host") ?? new URL(request.url).host,
       env,
     ) &&
-    env.WOMPI_LIVE_CHECKOUT_STAGE === "review" &&
-    wompiReviewAccess(request.headers.get("cookie"), env) &&
+    (env.WOMPI_LIVE_CHECKOUT_STAGE === "public" ||
+      (env.WOMPI_LIVE_CHECKOUT_STAGE === "review" &&
+        wompiReviewAccess(request.headers.get("cookie"), env))) &&
     Boolean(wompiLiveConfig(env))
   );
 }

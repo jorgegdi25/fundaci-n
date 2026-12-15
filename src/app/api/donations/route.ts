@@ -20,12 +20,13 @@ import {
 export async function GET(request: Request) {
   const mode = requestDonationChannel(request);
   const ready =
-    mode === "sandbox" &&
-    Boolean(sandboxConfig(process.env) && process.env.DATABASE_URL);
+    mode === "live" ||
+    (mode === "sandbox" &&
+      Boolean(sandboxConfig(process.env) && process.env.DATABASE_URL));
   return Response.json(
     {
       mode,
-      environment: ready ? "sandbox" : null,
+      environment: mode === "live" ? "production" : ready ? "sandbox" : null,
       configured: ready,
       ...(mode === "external" ? { donationUrl: legacyDonationUrl } : {}),
     },

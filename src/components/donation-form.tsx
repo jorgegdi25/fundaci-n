@@ -10,6 +10,7 @@ import {
   type Frequency,
 } from "@/lib/donations";
 import { href, l, type Lang } from "@/lib/i18n";
+import { checkoutRoute } from "@/lib/checkout-routing";
 import { DonationCheckout } from "./donation-checkout";
 import { PayPalCheckout } from "./paypal-checkout";
 import { useDonationChannel } from "./donation-channel";
@@ -55,11 +56,16 @@ export function DonationForm({
 }) {
   const es = lang === "es";
   const channel = useDonationChannel();
-  const livePayPal = channel === "paypal-live";
+  const realPayments =
+    checkoutRoute(channel, "USD")?.environment === "production";
+  const frequencyStorageKey =
+    channel === "live"
+      ? "alma-live-donation-frequency"
+      : "alma-paypal-review-frequency";
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [frequency, setFrequency] = useState<Frequency>(initialFrequency);
-  const [frequencyChosen, setFrequencyChosen] = useState(!livePayPal);
+  const [frequencyChosen, setFrequencyChosen] = useState(!realPayments);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [amount, setAmount] = useState<number | null>(
     donationAmounts[initialFrequency][0],
@@ -78,9 +84,9 @@ export function DonationForm({
     formatted: string;
     supportDetails: string | null;
   } | null>(null);
-  const [sandbox, setSandbox] = useState(false);
+  const [wompiReady, setWompiReady] = useState(false);
   const [currency, setCurrency] = useState<"COP" | PayPalCurrency>(
-    livePayPal ? "USD" : "COP",
+    channel === "paypal-live" ? "USD" : "COP",
   );
   const [international, setInternational] = useState("");
   const [internationalIndex, setInternationalIndex] = useState<number | null>(
@@ -89,10 +95,11 @@ export function DonationForm({
   const [euroRate, setEuroRate] = useState<EuroReferenceRate | null>(null);
   const [euroRateUnavailable, setEuroRateUnavailable] = useState(false);
   const [paypalReady, setPaypalReady] = useState(false);
+  const [paymentCheckDone, setPaymentCheckDone] = useState(false);
   useEffect(() => {
-    if (!livePayPal) return;
+    if (!realPayments) return;
     try {
-      const saved = sessionStorage.getItem("alma-paypal-review-frequency");
+      const saved = sessionStorage.getItem(frequencyStorageKey);
       if (saved === "monthly" || saved === "once") {
         setFrequency(saved);
         setAmount(donationAmounts[saved][0]);
@@ -101,33 +108,43 @@ export function DonationForm({
     } catch {
       // Explicit selection still works when storage is unavailable.
     }
-  }, [livePayPal]);
+  }, [realPayments, frequencyStorageKey]);
   useEffect(() => {
     if (channel === "external") return;
     const controller = new AbortController();
-    if (channel === "sandbox")
-      fetch("/api/donations", { signal: controller.signal, cache: "no-store" })
-        .then((res) => res.json())
-        .then((data) =>
-          setSandbox(
-            data.configured === true && data.environment === "sandbox",
-          ),
-        )
-        .catch(() => {});
-    fetch(livePayPal ? "/api/paypal/live" : "/api/paypal", {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then((r) => r.json())
-      .then((data) =>
-        setPaypalReady(
-          data.configured === true &&
-            data.environment === (livePayPal ? "production" : "sandbox"),
-        ),
-      )
-      .catch(() => {});
+    setPaymentCheckDone(false);
+    setWompiReady(false);
+    setPaypalReady(false);
+    const check = async (
+      currency: string,
+      setReady: (ready: boolean) => void,
+    ) => {
+      const route = checkoutRoute(channel, currency);
+      if (!route) return;
+      try {
+        const response = await fetch(route.endpoint, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const data = await response.json();
+        if (!controller.signal.aborted)
+          setReady(
+            response.ok &&
+              data.configured === true &&
+              data.environment === route.environment,
+          );
+      } catch {
+        if (!controller.signal.aborted) setReady(false);
+      }
+    };
+    void Promise.allSettled([
+      check("COP", setWompiReady),
+      check("USD", setPaypalReady),
+    ]).then(() => {
+      if (!controller.signal.aborted) setPaymentCheckDone(true);
+    });
     return () => controller.abort();
-  }, [channel, livePayPal]);
+  }, [channel]);
   useEffect(() => {
     if (channel === "external" || currency !== "EUR" || euroRate) return;
     const controller = new AbortController();
@@ -150,9 +167,9 @@ export function DonationForm({
       if (checkoutBusy || (event as CustomEvent).detail !== cause) return;
       setFrequency("monthly");
       setFrequencyChosen(true);
-      if (livePayPal) {
+      if (realPayments) {
         try {
-          sessionStorage.setItem("alma-paypal-review-frequency", "monthly");
+          sessionStorage.setItem(frequencyStorageKey, "monthly");
         } catch {
           // The selected frequency still applies to this page.
         }
@@ -166,7 +183,7 @@ export function DonationForm({
     window.addEventListener("alma:monthly-sponsorship", selectMonthly);
     return () =>
       window.removeEventListener("alma:monthly-sponsorship", selectMonthly);
-  }, [channel, cause, checkoutBusy, livePayPal]);
+  }, [channel, cause, checkoutBusy, realPayments, frequencyStorageKey]);
   if (channel === "external")
     return <LegacyDonationCard lang={lang} compact={compact} />;
   const fmt = (v: number) =>
@@ -279,8 +296,9 @@ export function DonationForm({
         : null,
   };
   const summary = reviewSnapshot ?? currentSummary;
+  const summaryRoute = checkoutRoute(channel, summary.currency);
   const openReview = () => {
-    // PayPal keeps the exact contract the donor reviewed, even when the
+    // Keep the exact contract the donor reviewed, even when the
     // background page changes while its approval window is open.
     setReviewSnapshot(currentSummary);
     setReviewed(true);
@@ -289,7 +307,7 @@ export function DonationForm({
   const review = (e: React.FormEvent) => {
     e.preventDefault();
     if (checkoutBusy) return;
-    if (livePayPal && !frequencyChosen) {
+    if (realPayments && !frequencyChosen) {
       setError(
         es
           ? "Selecciona «Mensualmente» o «Una sola vez» antes de continuar."
@@ -352,7 +370,7 @@ export function DonationForm({
         </div>
       </div>
       <p className="donation-entry-note">
-        {livePayPal
+        {realPayments
           ? es
             ? "Puedes apoyar desde 3,33 USD mensuales."
             : "You can contribute from USD 3.33 per month."
@@ -373,9 +391,9 @@ export function DonationForm({
               onClick={() => {
                 setFrequency(f);
                 setFrequencyChosen(true);
-                if (livePayPal) {
+                if (realPayments) {
                   try {
-                    sessionStorage.setItem("alma-paypal-review-frequency", f);
+                    sessionStorage.setItem(frequencyStorageKey, f);
                   } catch {
                     // The current selection does not depend on storage.
                   }
@@ -429,7 +447,9 @@ export function DonationForm({
               setError("");
             }}
           >
-            {!livePayPal && <option value="COP">COP · Wompi</option>}
+            {channel !== "paypal-live" && (
+              <option value="COP">COP · Wompi</option>
+            )}
             <option value="USD">USD · PayPal</option>
             <option value="EUR">EUR · PayPal</option>
           </select>
@@ -644,7 +664,7 @@ export function DonationForm({
           </p>
         )}
         <button className="button gold full" type="submit">
-          {livePayPal
+          {realPayments
             ? !frequencyChosen
               ? es
                 ? "Seleccionar frecuencia del aporte"
@@ -667,17 +687,21 @@ export function DonationForm({
         </button>
         <p className="payment-notice">
           <LockKeyhole size={14} />
-          {livePayPal && paypalReady
-            ? es
-              ? "PayPal · Pagos reales en USD o EUR"
-              : "PayPal · Real payments in USD or EUR"
-            : (currency === "COP" ? sandbox : paypalReady)
+          {(currency === "COP" ? wompiReady : paypalReady)
+            ? realPayments
               ? es
+                ? `${currency === "COP" ? "Wompi" : "PayPal"} · Pagos reales en ${currency}`
+                : `${currency === "COP" ? "Wompi" : "PayPal"} · Real payments in ${currency}`
+              : es
                 ? `${currency === "COP" ? "Wompi" : "PayPal"} en modo de pruebas · Sin dinero real`
                 : `${currency === "COP" ? "Wompi" : "PayPal"} test mode · No real money`
+            : paymentCheckDone
+              ? es
+                ? "Este medio de pago no está disponible ahora. Inténtalo de nuevo más tarde."
+                : "This payment method is unavailable now. Please try again later."
               : es
-                ? "Pagos en línea disponibles próximamente"
-                : "Online payments coming soon"}
+                ? "Comprobando disponibilidad del medio de pago…"
+                : "Checking payment method availability…"}
         </p>
         <p className="donation-disclaimer">
           {es
@@ -686,11 +710,20 @@ export function DonationForm({
         </p>
       </form>
       {checkoutBusy && (
-        <p role="status" className="donation-frequency-notice">
-          {es
-            ? "Continúa con la autorización en PayPal. Para cambiar el aporte, cierra primero la ventana de PayPal y vuelve al resumen."
-            : "Continue the authorization in PayPal. To change your gift, first close the PayPal window and return to the summary."}
-        </p>
+        <div className="donation-frequency-notice">
+          <p role="status">
+            {es
+              ? `Continúa con la autorización en ${summary.currency === "COP" ? "Wompi" : "PayPal"}. Si cerraste esa ventana, vuelve al resumen para consultar este aporte antes de iniciar otro.`
+              : `Continue the authorization in ${summary.currency === "COP" ? "Wompi" : "PayPal"}. If you closed that window, return to the summary to check this gift before starting another.`}
+          </p>
+          <button
+            type="button"
+            className="button outline"
+            onClick={() => dialog.current?.showModal()}
+          >
+            {es ? "Volver al resumen" : "Return to the summary"}
+          </button>
+        </div>
       )}
       <dialog
         ref={dialog}
@@ -714,7 +747,7 @@ export function DonationForm({
           {es ? "GRACIAS POR QUERER SUMARTE" : "THANK YOU FOR YOUR SUPPORT"}
         </span>
         <h2 id={`${id}-title`}>
-          {livePayPal
+          {realPayments
             ? summary.frequency === "monthly"
               ? es
                 ? "Confirma tu aporte mensual"
@@ -762,10 +795,13 @@ export function DonationForm({
           )}
         </dl>
         {reviewed &&
+          summaryRoute &&
           (summary.currency === "COP" ? (
             <DonationCheckout
               key={`${summary.frequency}-${summary.amount}-${summary.cause}`}
               lang={lang}
+              environment={summaryRoute.environment}
+              onBusyChange={setCheckoutBusy}
               amount={summary.amount}
               frequency={summary.frequency}
               cause={summary.cause}
@@ -775,7 +811,7 @@ export function DonationForm({
             <PayPalCheckout
               key={`${summary.currency}-${summary.frequency}-${summary.amount}-${summary.cause}`}
               lang={lang}
-              environment={livePayPal ? "production" : "sandbox"}
+              environment={summaryRoute.environment}
               amount={decimalAmount(Math.round(summary.amount * 100))}
               currency={summary.currency}
               frequency={summary.frequency}

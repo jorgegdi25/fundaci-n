@@ -1,4 +1,5 @@
 import { issueWompiReviewCookie, wompiLiveHost } from "@/lib/wompi-live";
+import { liveFeatureEnabled } from "@/lib/live-stages";
 import { donationEmailSettings } from "@/lib/donation-messages";
 import { withLiveWompi } from "@/lib/server/wompi-context";
 import {
@@ -28,8 +29,8 @@ export async function POST(request: Request) {
     if (
       !mail ||
       mail.testRecipient !== null ||
-      process.env.WOMPI_LIVE_EMAILS_ENABLED !== "review" ||
-      process.env.WOMPI_LIVE_RECURRING_ENABLED !== "review"
+      !liveFeatureEnabled(process.env.WOMPI_LIVE_EMAILS_ENABLED) ||
+      !liveFeatureEnabled(process.env.WOMPI_LIVE_RECURRING_ENABLED)
     )
       throw new PaymentError("review_unavailable");
     await withLiveWompi(async () => {

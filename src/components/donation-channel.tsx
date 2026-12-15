@@ -76,13 +76,17 @@ export function CurrentDonationScope({ lang }: { lang: Lang }) {
         ? lang === "es"
           ? "Esta versión permite consultar los proyectos y probar aportes únicos y mensuales con Wompi y PayPal Sandbox. No mueve dinero real. Guarda el aporte de prueba, su autorización y su estado en una base de datos de pruebas. Los datos del medio de pago se introducen en la plataforma de pagos correspondiente."
           : "This version lets you explore projects and test one-time and monthly gifts with Wompi and PayPal Sandbox. No real money moves. The test gift, authorization and status are stored in a test database. Payment method details are entered through the relevant payment platform."
-        : mode === "paypal-live"
+        : mode === "live"
           ? lang === "es"
-            ? "Los aportes en USD y EUR se procesan en PayPal. Esta web guarda el importe, la moneda, el proyecto, la autorización y el estado confirmado del aporte en una base separada de las pruebas. Los datos del medio de pago se introducen en PayPal. El registro de aportantes se completa por separado en el formulario de la fundación."
-            : "Gifts in USD and EUR are processed in PayPal. This website stores the amount, currency, project, authorization and confirmed gift status in a database separate from tests. Payment method details are entered in PayPal. Contributor registration is completed separately using the foundation’s form."
-          : lang === "es"
-            ? "Las donaciones únicas se realizan directamente en la plataforma externa de Wompi de la fundación. El valor y los datos de pago se introducen en Wompi. Esta web no procesa esos pagos ni los registra en su base de pruebas. El registro de aportantes se completa por separado en el formulario de Google de la fundación."
-            : "One-time donations are made directly on the foundation’s external Wompi payment page. The amount and payment details are entered in Wompi. This website does not process those payments or record them in its test database. Contributor registration is completed separately using the foundation’s Google form."}
+            ? "Los aportes en pesos colombianos se procesan en Wompi y los aportes en dólares o euros en PayPal. Esta web guarda el importe, la moneda, el proyecto, la autorización y el estado confirmado del aporte en una base separada de las pruebas. Los datos del medio de pago se introducen en la pasarela correspondiente. El registro de aportantes se completa por separado en el formulario de la fundación."
+            : "Gifts in Colombian pesos are processed by Wompi and gifts in dollars or euros by PayPal. This website stores the amount, currency, project, authorization and confirmed gift status in a database separate from tests. Payment method details are entered in the relevant payment platform. Contributor registration is completed separately using the foundation’s form."
+          : mode === "paypal-live"
+            ? lang === "es"
+              ? "Los aportes en USD y EUR se procesan en PayPal. Esta web guarda el importe, la moneda, el proyecto, la autorización y el estado confirmado del aporte en una base separada de las pruebas. Los datos del medio de pago se introducen en PayPal. El registro de aportantes se completa por separado en el formulario de la fundación."
+              : "Gifts in USD and EUR are processed in PayPal. This website stores the amount, currency, project, authorization and confirmed gift status in a database separate from tests. Payment method details are entered in PayPal. Contributor registration is completed separately using the foundation’s form."
+            : lang === "es"
+              ? "Las donaciones únicas se realizan directamente en la plataforma externa de Wompi de la fundación. El valor y los datos de pago se introducen en Wompi. Esta web no procesa esos pagos ni los registra en su base de pruebas. El registro de aportantes se completa por separado en el formulario de Google de la fundación."
+              : "One-time donations are made directly on the foundation’s external Wompi payment page. The amount and payment details are entered in Wompi. This website does not process those payments or record them in its test database. Contributor registration is completed separately using the foundation’s Google form."}
     </p>
   );
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { liveFeatureEnabled } from "../live-stages";
 import { after } from "next/server";
 import {
   validNotice,
@@ -59,7 +60,7 @@ async function enqueueDonationNotice(
     notice.environment !== environment ||
     (notice.provider === "wompi" &&
       environment === "production" &&
-      process.env.WOMPI_LIVE_EMAILS_ENABLED !== "review") ||
+      !liveFeatureEnabled(process.env.WOMPI_LIVE_EMAILS_ENABLED)) ||
     Date.parse(notice.occurredAt) < settings.start
   )
     return;
