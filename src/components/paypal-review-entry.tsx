@@ -3,7 +3,13 @@
 import { useState } from "react";
 import type { Lang } from "@/lib/i18n";
 
-export function PayPalReviewEntry({ lang }: { lang: Lang }) {
+export function PayPalReviewEntry({
+  lang,
+  provider = "paypal",
+}: {
+  lang: Lang;
+  provider?: "paypal" | "wompi";
+}) {
   const es = lang === "es";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -22,11 +28,16 @@ export function PayPalReviewEntry({ lang }: { lang: Lang }) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/paypal/live/review", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ access }),
-      });
+      const response = await fetch(
+        provider === "wompi"
+          ? "/api/wompi/live/review"
+          : "/api/paypal/live/review",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ access }),
+        },
+      );
       if (!response.ok) throw new Error("review_unavailable");
       window.location.replace(window.location.pathname);
     } catch {
@@ -45,13 +56,21 @@ export function PayPalReviewEntry({ lang }: { lang: Lang }) {
         <h1>{es ? "Prueba real de donación" : "Real donation review"}</h1>
         <p>
           {es
-            ? "Esta página utiliza PayPal real. Si autorizas un aporte, se cobrará dinero real. Una suscripción mensual seguirá activa hasta que la canceles."
-            : "This page uses live PayPal payments. An approved gift charges real money. A monthly subscription remains active until you cancel it."}
+            ? provider === "wompi"
+              ? "Esta página utiliza Wompi real. Si autorizas un aporte, se cobrará dinero real. Una mensualidad seguirá activa hasta que la canceles."
+              : "Esta página utiliza PayPal real. Si autorizas un aporte, se cobrará dinero real. Una suscripción mensual seguirá activa hasta que la canceles."
+            : provider === "wompi"
+              ? "This page uses live Wompi payments. An authorized gift charges real money. A monthly gift remains active until you cancel it."
+              : "This page uses live PayPal payments. An approved gift charges real money. A monthly subscription remains active until you cancel it."}
         </p>
         <p>
           {es
-            ? "El comprobante se envía automáticamente al correo que confirme PayPal y el aviso interno a la fundación. Después del pago podrás completar el registro y guardar tu enlace de gestión."
-            : "The receipt is sent automatically to the email confirmed by PayPal, and the foundation receives an internal notice. After payment, you can complete registration and save your management link."}
+            ? provider === "wompi"
+              ? "El comprobante se envía al correo que registres y el aviso interno a la fundación. El correo mensual incluye tu enlace personal para gestionar y cancelar el aporte."
+              : "El comprobante se envía automáticamente al correo que confirme PayPal y el aviso interno a la fundación. Después del pago podrás completar el registro y guardar tu enlace de gestión."
+            : provider === "wompi"
+              ? "The receipt goes to the email you enter, and the foundation receives an internal notice. Monthly receipts include your personal management and cancellation link."
+              : "The receipt is sent automatically to the email confirmed by PayPal, and the foundation receives an internal notice. After payment, you can complete registration and save your management link."}
         </p>
         <button
           type="button"

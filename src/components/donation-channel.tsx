@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { createContext, useContext } from "react";
 import type { DonationChannel } from "@/lib/donation-channel";
 import type { Lang } from "@/lib/i18n";
@@ -17,9 +18,12 @@ export function DonationChannelProvider({
   liveReview?: boolean;
   children: React.ReactNode;
 }) {
+  const privateWompi = /^\/(es|en)\/(?:prueba-wompi|donation\/manage)/.test(
+    usePathname(),
+  );
   return (
     <Channel.Provider value={mode}>
-      {mode === "paypal-live" && liveReview && (
+      {mode === "paypal-live" && liveReview && !privateWompi && (
         <aside
           className="donation-review-banner"
           aria-label={

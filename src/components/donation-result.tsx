@@ -20,17 +20,20 @@ type GiftStatus = {
   nextCharge: string | null;
   cancelled: boolean;
   environment: string;
+  managementUrl?: string | null;
 };
 export function DonationResult({
   lang,
   donation,
   transactionId,
   manage = false,
+  environment = "sandbox",
 }: {
   lang: Lang;
   donation?: string;
   transactionId?: string;
   manage?: boolean;
+  environment?: "sandbox" | "production";
 }) {
   const es = lang === "es";
   const [gift, setGift] = useState<GiftStatus | null>(null);
@@ -41,6 +44,9 @@ export function DonationResult({
     access?: string;
   } | null>(null);
   const [managementUrl, setManagementUrl] = useState("");
+  const live =
+    environment === "production" ||
+    Boolean(identity?.access?.startsWith("w1-"));
   const [cancelReview, setCancelReview] = useState(false);
   const [inFlight, setInFlight] = useState(false);
   useEffect(() => {
@@ -79,9 +85,12 @@ export function DonationResult({
     setBusy(true);
     setError("");
     try {
-      setGift(
-        await donationRequest({ action: "status", ...identity, transactionId }),
+      const result = await donationRequest(
+        { action: "status", ...identity, transactionId },
+        live ? "production" : "sandbox",
       );
+      setGift(result);
+      if (result.managementUrl) setManagementUrl(result.managementUrl);
     } catch {
       setError(
         es
@@ -91,7 +100,7 @@ export function DonationResult({
     } finally {
       setBusy(false);
     }
-  }, [identity, transactionId, es]);
+  }, [identity, transactionId, es, live]);
   useEffect(() => {
     if (identity) void refresh();
   }, [identity, refresh]);
@@ -100,7 +109,10 @@ export function DonationResult({
     setBusy(true);
     setError("");
     try {
-      const response = await donationRequest({ action: "cancel", ...identity });
+      const response = await donationRequest(
+        { action: "cancel", ...identity },
+        live ? "production" : "sandbox",
+      );
       setInFlight(response.inFlight);
       setCancelReview(false);
       await refresh();
@@ -130,12 +142,20 @@ export function DonationResult({
       : "Your monthly gift is cancelled."
     : approved
       ? es
-        ? "¡Gracias de corazón! Tu aporte de prueba fue aprobado."
-        : "Thank you from the heart! Your test gift was approved."
+        ? live
+          ? "¡Gracias de corazón! Tu aporte fue aprobado."
+          : "¡Gracias de corazón! Tu aporte de prueba fue aprobado."
+        : live
+          ? "Thank you from the heart! Your gift was approved."
+          : "Thank you from the heart! Your test gift was approved."
       : failed
         ? es
-          ? "Tu aporte de prueba no fue aprobado."
-          : "Your test gift was not approved."
+          ? live
+            ? "Tu aporte no fue aprobado."
+            : "Tu aporte de prueba no fue aprobado."
+          : live
+            ? "Your gift was not approved."
+            : "Your test gift was not approved."
         : es
           ? "Revisemos el estado de tu aporte."
           : "Check your gift status.";
@@ -164,8 +184,12 @@ export function DonationResult({
         </h1>
         <p className="sandbox-notice">
           {es
-            ? "Modo de pruebas. No se ha movido dinero real."
-            : "Test mode. No real money has moved."}
+            ? live
+              ? "Wompi · Pagos reales en pesos colombianos."
+              : "Modo de pruebas. No se ha movido dinero real."
+            : live
+              ? "Wompi · Real payments in Colombian pesos."
+              : "Test mode. No real money has moved."}
         </p>
         {gift && (
           <dl className="gift-summary">
@@ -216,8 +240,12 @@ export function DonationResult({
             {gift.subscriptionState === "active" && gift.nextCharge && (
               <p>
                 {es
-                  ? "Próximo aporte mensual de prueba: "
-                  : "Next test monthly gift: "}
+                  ? live
+                    ? "Próximo aporte mensual: "
+                    : "Próximo aporte mensual de prueba: "
+                  : live
+                    ? "Next monthly gift: "
+                    : "Next test monthly gift: "}
                 {new Intl.DateTimeFormat(es ? "es-CO" : "en-US", {
                   dateStyle: "long",
                   timeZone: "America/Bogota",

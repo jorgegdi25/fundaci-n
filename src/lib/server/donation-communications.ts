@@ -57,6 +57,9 @@ async function enqueueDonationNotice(
     !settings ||
     !notice ||
     notice.environment !== environment ||
+    (notice.provider === "wompi" &&
+      environment === "production" &&
+      process.env.WOMPI_LIVE_EMAILS_ENABLED !== "review") ||
     Date.parse(notice.occurredAt) < settings.start
   )
     return;

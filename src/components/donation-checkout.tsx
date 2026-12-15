@@ -24,12 +24,18 @@ declare global {
     }) => { open(callback: (result: WidgetResult) => void): void };
   }
 }
-export async function donationRequest(body: Record<string, unknown>) {
-  const response = await fetch("/api/donations", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+export async function donationRequest(
+  body: Record<string, unknown>,
+  environment: "sandbox" | "production" = "sandbox",
+) {
+  const response = await fetch(
+    environment === "production" ? "/api/wompi/live" : "/api/donations",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
   const data = await response.json();
   if (!response.ok) throw new Error(data.error ?? "payments_unavailable");
   return data;
@@ -40,15 +46,20 @@ export function DonationCheckout({
   frequency,
   cause,
   close,
+  environment = "sandbox",
+  onBusyChange,
 }: {
   lang: Lang;
   amount: number;
   frequency: Frequency;
   cause: string;
   close: () => void;
+  environment?: "sandbox" | "production";
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const es = lang === "es",
     monthly = frequency === "monthly";
+  const live = environment === "production";
   const inputId = useId();
   const [ready, setReady] = useState<boolean | null>(null);
   const [intent, setIntent] = useState<Intent | null>(null);
@@ -62,16 +73,19 @@ export function DonationCheckout({
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/donations", { signal: controller.signal, cache: "no-store" })
+    fetch(live ? "/api/wompi/live" : "/api/donations", {
+      signal: controller.signal,
+      cache: "no-store",
+    })
       .then((res) => res.json())
       .then((data) =>
-        setReady(data.environment === "sandbox" && data.configured === true),
+        setReady(data.environment === environment && data.configured === true),
       )
       .catch(() => {
         if (!controller.signal.aborted) setReady(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [environment, live]);
   const showError = (e: unknown) => {
     const pending = e instanceof Error && e.message === "confirmation_pending";
     const invalidEmail = e instanceof Error && e.message === "invalid_email";
@@ -95,14 +109,17 @@ export function DonationCheckout({
     setBusy(true);
     setError("");
     try {
-      const created: Intent = await donationRequest({
-        amount,
-        frequency,
-        cause,
-        lang,
-        email,
-        agreeFoundation: foundation,
-      });
+      const created: Intent = await donationRequest(
+        {
+          amount,
+          frequency,
+          cause,
+          lang,
+          email,
+          agreeFoundation: foundation,
+        },
+        environment,
+      );
       if (!monthly) {
         const url = new URL(created.checkoutUrl!);
         if (url.origin !== "https://checkout.wompi.co")
@@ -133,28 +150,35 @@ export function DonationCheckout({
     )
       return;
     setError("");
+    onBusyChange?.(true);
     close();
     const checkout = new window.WidgetCheckout({
       publicKey: intent.publicKey,
       widgetOperation: "tokenize",
     });
     checkout.open(async (result) => {
-      if (!result.payment_source) return;
+      if (!result.payment_source) {
+        onBusyChange?.(false);
+        return;
+      }
       setBusy(true);
       try {
-        await donationRequest({
-          action: "authorize",
-          id: intent.id,
-          email,
-          paymentToken: result.payment_source.token,
-          paymentType: result.payment_source.type,
-          policyToken: intent.acceptance!.policy,
-          personalToken: intent.acceptance!.personal,
-          agreeMonthly: authorize,
-          agreePolicy: policy,
-          agreePersonal: personal,
-          agreeFoundation: foundation,
-        });
+        await donationRequest(
+          {
+            action: "authorize",
+            id: intent.id,
+            email,
+            paymentToken: result.payment_source.token,
+            paymentType: result.payment_source.type,
+            policyToken: intent.acceptance!.policy,
+            personalToken: intent.acceptance!.personal,
+            agreeMonthly: authorize,
+            agreePolicy: policy,
+            agreePersonal: personal,
+            agreeFoundation: foundation,
+          },
+          environment,
+        );
       } catch {
         /* The result page also handles pending or uncertain provider replies. */
       }
@@ -189,8 +213,12 @@ export function DonationCheckout({
       <p className="sandbox-notice">
         <LockKeyhole size={18} />
         {es
-          ? "Modo de pruebas · No se cobra dinero real. Usa únicamente datos de prueba."
-          : "Test mode · No real money is charged. Use test data only."}
+          ? live
+            ? "Prueba con dinero real · Wompi cobrará el aporte que autorices."
+            : "Modo de pruebas · No se cobra dinero real. Usa únicamente datos de prueba."
+          : live
+            ? "Live payment review · Wompi will charge the gift you authorize."
+            : "Test mode · No real money is charged. Use test data only."}
       </p>
       <form onSubmit={intent ? openAuthorization : prepare}>
         {!intent && (
@@ -251,12 +279,12 @@ export function DonationCheckout({
             />
             <span>
               {es
-                ? `Autorizo un aporte de prueba de $${new Intl.NumberFormat("es-CO").format(amount)} COP ahora y cada mes, hasta que lo cancele.`
-                : `I authorize a test gift of COP ${new Intl.NumberFormat("en-US").format(amount)} now and each month until I cancel.`}
+                ? `Autorizo un aporte ${live ? "real" : "de prueba"} de $${new Intl.NumberFormat("es-CO").format(amount)} COP ahora y cada mes, hasta que lo cancele.`
+                : `I authorize a ${live ? "real" : "test"} gift of COP ${new Intl.NumberFormat("en-US").format(amount)} now and each month until I cancel.`}
             </span>
           </label>
         )}
-        {intent && <MonthlyCancellationNotice lang={lang} testMode />}
+        {intent && <MonthlyCancellationNotice lang={lang} testMode={!live} />}
         {intent?.contracts && (
           <>
             <label className="checkout-consent">

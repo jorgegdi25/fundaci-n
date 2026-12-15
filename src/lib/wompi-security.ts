@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 export type WompiConfig = {
-  environment: "sandbox";
+  environment: "sandbox" | "production";
   apiUrl: string;
   publicKey: string;
   privateKey: string;
@@ -71,12 +71,13 @@ export function authenticEvent(
   body: unknown,
   secret: string,
   header?: string | null,
+  environment: "sandbox" | "production" = "sandbox",
 ) {
   if (!body || typeof body !== "object") return false;
   const event = body as Record<string, unknown>;
   const signature = event.signature as Record<string, unknown> | undefined;
   if (
-    event.environment !== "test" ||
+    event.environment !== (environment === "production" ? "prod" : "test") ||
     !Number.isSafeInteger(event.timestamp) ||
     !signature ||
     !Array.isArray(signature.properties) ||

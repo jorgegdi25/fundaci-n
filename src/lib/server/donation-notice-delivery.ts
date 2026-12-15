@@ -10,6 +10,7 @@ import {
 import { monthlyAuthorizationMinutes } from "../donations";
 import { separatePayPalDatabase, type PayPalEnvironment } from "../paypal-live";
 import { paypalManagementUrl } from "../paypal-management-link";
+import { wompiManagementUrl } from "../wompi-management-link";
 
 export function communicationsDatabase(environment: PayPalEnvironment) {
   const url =
@@ -74,7 +75,16 @@ export async function flushDonationNotices(
       const status = notice.status ?? "APPROVED";
       const state =
         notice.provider === "wompi"
-          ? await sql`SELECT CASE WHEN a.status='CREATED' AND a.cycle=0 AND a.transaction_id IS NULL
+          ? notice.environment === "production"
+            ? status === "CANCELLED"
+              ? await sql`SELECT 'CANCELLED' AS status,id,environment,frequency,lang FROM wompi_live.donation_intents
+                  WHERE 'WL-' || id::text=${notice.reference} AND environment='production' AND frequency='monthly'
+                  AND cancelled_at IS NOT NULL AND subscription_state='cancelled' AND amount*100::bigint=${notice.amountMinor}`
+              : await sql`SELECT a.status,d.id,d.environment,d.frequency,d.lang FROM wompi_live.donation_attempts a
+                  JOIN wompi_live.donation_intents d ON d.id=a.intent_id
+                  WHERE a.reference=${notice.reference} AND a.transaction_id IS NOT NULL AND d.environment='production'
+                  AND d.amount*100::bigint=${notice.amountMinor} AND d.frequency=${notice.frequency}`
+            : await sql`SELECT CASE WHEN a.status='CREATED' AND a.cycle=0 AND a.transaction_id IS NULL
                 AND d.frequency='monthly' AND d.source_state='new' AND d.cancelled_at IS NULL
                 AND d.created_at<=now()-(${monthlyAuthorizationMinutes}::int * interval '1 minute')
               THEN 'ABANDONED' ELSE a.status END AS status
@@ -113,18 +123,25 @@ export async function flushDonationNotices(
         let managementUrl: string | null = null;
         if (
           audience === "donor" &&
-          notice.provider === "paypal" &&
+          (notice.provider === "paypal" ||
+            notice.environment === "production") &&
           notice.frequency === "monthly" &&
           status === "APPROVED"
         ) {
-          managementUrl = paypalManagementUrl(
+          managementUrl = (
+            notice.provider === "wompi"
+              ? wompiManagementUrl
+              : paypalManagementUrl
+          )(
             { ...state[0], lang: notice.lang } as {
               id: string;
               environment: PayPalEnvironment;
               frequency: string;
               lang: string;
             },
-            process.env.PAYPAL_MANAGEMENT_LINK_SECRET,
+            notice.provider === "wompi"
+              ? process.env.WOMPI_MANAGEMENT_LINK_SECRET
+              : process.env.PAYPAL_MANAGEMENT_LINK_SECRET,
           );
           if (!managementUrl)
             throw new Error("donation_management_link_unavailable");

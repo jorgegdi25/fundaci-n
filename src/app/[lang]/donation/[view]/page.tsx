@@ -31,7 +31,7 @@ export default async function Page({
   const query = await searchParams,
     other = lang === "es" ? "en" : "es";
   const alternateQuery = new URLSearchParams();
-  for (const key of ["donation", "id"])
+  for (const key of ["donation", "id", "environment"])
     if (typeof query[key] === "string") alternateQuery.set(key, query[key]);
   const suffix = alternateQuery.size ? `?${alternateQuery}` : "";
   return (
@@ -53,6 +53,9 @@ export default async function Page({
       <DonationResult
         lang={lang}
         manage={view === "manage"}
+        environment={
+          query.environment === "production" ? "production" : "sandbox"
+        }
         donation={
           typeof query.donation === "string" ? query.donation : undefined
         }

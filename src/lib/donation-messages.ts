@@ -58,7 +58,11 @@ export function validNotice(input: unknown): DonationNotice | null {
     ) ||
     !["es", "en"].includes(String(v.lang)) ||
     !["sandbox", "production"].includes(String(v.environment)) ||
-    (v.environment === "production" && v.provider !== "paypal") ||
+    (v.provider === "wompi" &&
+      v.environment === "production" &&
+      !/^WL-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?:-[0-9]+)?$/.test(
+        v.reference,
+      )) ||
     typeof v.occurredAt !== "string" ||
     !Number.isFinite(Date.parse(v.occurredAt)) ||
     (v.email !== null && donationEmail(v.email) !== v.email) ||
@@ -67,9 +71,14 @@ export function validNotice(input: unknown): DonationNotice | null {
         ? v.status !== "CANCELLED" ||
           v.frequency !== "monthly" ||
           !/^I-[A-Z0-9]{8,24}$/.test(v.reference)
-        : ![...wompiTransactionStatuses, "ABANDONED"].includes(
-            v.status as WompiTransactionStatus | "ABANDONED",
-          ))) ||
+        : v.status === "CANCELLED"
+          ? v.frequency !== "monthly" ||
+            !/^WL-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(
+              v.reference,
+            )
+          : ![...wompiTransactionStatuses, "ABANDONED"].includes(
+              v.status as WompiTransactionStatus | "ABANDONED",
+            ))) ||
     (v.status === "ABANDONED" && (v.frequency !== "monthly" || !v.email))
   )
     return null;
@@ -107,6 +116,7 @@ export function donationMessage(
   const test = gift.environment === "sandbox";
   const status = gift.status ?? "APPROVED";
   const cancelled = status === "CANCELLED";
+  const providerName = gift.provider === "wompi" ? "Wompi" : "PayPal";
   const names = {
     general: es ? "Fondo General" : "General Fund",
     "el-cairo": "El Cairo",
@@ -175,15 +185,19 @@ export function donationMessage(
     CANCELLED: es
       ? [
           audience === "foundation"
-            ? "Aporte mensual de PayPal cancelado."
-            : "Tu aporte mensual de PayPal está cancelado.",
-          "PayPal confirmó la cancelación de futuros aportes. Un pago que ya esté en proceso puede completarse.",
+            ? `Aporte mensual de ${providerName} cancelado.`
+            : `Tu aporte mensual de ${providerName} está cancelado.`,
+          gift.provider === "wompi"
+            ? "La fundación registró la cancelación. No se programarán nuevos aportes mensuales. Un pago que ya esté en proceso puede completarse."
+            : "PayPal confirmó la cancelación de futuros aportes. Un pago que ya esté en proceso puede completarse.",
         ]
       : [
           audience === "foundation"
-            ? "Monthly PayPal gift cancelled."
-            : "Your monthly PayPal gift is cancelled.",
-          "PayPal confirmed cancellation of future gifts. A payment already processing may still complete.",
+            ? `Monthly ${providerName} gift cancelled.`
+            : `Your monthly ${providerName} gift is cancelled.`,
+          gift.provider === "wompi"
+            ? "The foundation recorded the cancellation. No new monthly gifts will be scheduled. A payment already processing may still complete."
+            : "PayPal confirmed cancellation of future gifts. A payment already processing may still complete.",
         ],
   };
   const approvedTitle = test
@@ -195,15 +209,30 @@ export function donationMessage(
       : es
         ? "¡Gracias de corazón! Tu aporte fue aprobado."
         : "Thank you from the heart! Your gift was approved.";
+  if (!test && gift.provider === "wompi")
+    for (const key of [
+      "PENDING",
+      "DECLINED",
+      "ERROR",
+      "VOIDED",
+      "ABANDONED",
+    ] as const)
+      statusCopy[key] = statusCopy[key].map((v) =>
+        v.replaceAll(" de prueba", "").replaceAll("test ", ""),
+      );
   const title = status === "APPROVED" ? approvedTitle : statusCopy[status][0];
   const warning = !test
     ? cancelled
       ? es
         ? "Confirmación de cancelación de la suscripción mensual."
         : "Monthly subscription cancellation confirmation."
-      : es
-        ? "Este mensaje confirma un pago. No es un certificado tributario ni acredita que el registro SARLAFT esté completado."
-        : "This message confirms a payment. It is not a tax certificate and does not confirm completion of SARLAFT registration."
+      : status !== "APPROVED"
+        ? es
+          ? "Este mensaje informa el estado de tu intento de aporte; no confirma un pago aprobado."
+          : "This message reports your gift attempt status; it does not confirm an approved payment."
+        : es
+          ? "Este mensaje confirma un pago. No es un certificado tributario ni acredita que el registro SARLAFT esté completado."
+          : "This message confirms a payment. It is not a tax certificate and does not confirm completion of SARLAFT registration."
     : es
       ? "PRUEBA SANDBOX: no se ha movido dinero real. Este mensaje no es un certificado tributario."
       : "SANDBOX TEST: no real money has moved. This message is not a tax certificate.";
@@ -249,16 +278,16 @@ export function donationMessage(
   ];
   const explanation = cancelled
     ? statusCopy.CANCELLED[1]
-    : !test
-      ? audience === "foundation"
-        ? es
-          ? "PayPal confirmó este aporte. El pago y el registro SARLAFT se verifican por separado."
-          : "PayPal confirmed this gift. Payment and SARLAFT registration are verified separately."
-        : es
-          ? "Para registrar tu aporte, completa el formulario de participantes y declaración de origen de fondos (SARLAFT) de la fundación. Si solicitaste certificado, este registro permite tramitarlo."
-          : "To register your gift, complete the foundation’s participant registration and declaration of source of funds form (SARLAFT). If you requested a certificate, this registration is needed to process it. The current form is in Spanish."
-      : status !== "APPROVED"
-        ? statusCopy[status][1]
+    : status !== "APPROVED"
+      ? statusCopy[status][1]
+      : !test
+        ? audience === "foundation"
+          ? es
+            ? `${providerName} confirmó este aporte. El pago y el registro SARLAFT se verifican por separado.`
+            : `${providerName} confirmed this gift. Payment and SARLAFT registration are verified separately.`
+          : es
+            ? "Para registrar tu aporte, completa el formulario de participantes y declaración de origen de fondos (SARLAFT) de la fundación. Si solicitaste certificado, este registro permite tramitarlo."
+            : "To register your gift, complete the foundation’s participant registration and declaration of source of funds form (SARLAFT). If you requested a certificate, this registration is needed to process it. The current form is in Spanish."
         : audience === "foundation"
           ? es
             ? "La pasarela confirmó este aporte de prueba. El pago y el registro SARLAFT se verifican por separado; este mensaje no acredita que el formulario esté completado."
@@ -285,7 +314,6 @@ export function donationMessage(
   let managementUrl: string | undefined;
   if (
     audience === "donor" &&
-    gift.provider === "paypal" &&
     gift.frequency === "monthly" &&
     status === "APPROVED" &&
     context.managementUrl
@@ -299,11 +327,12 @@ export function donationMessage(
       url.origin !== host ||
       url.username ||
       url.password ||
-      url.pathname !== `/${gift.lang}/paypal/manage` ||
+      url.pathname !==
+        `/${gift.lang}/${gift.provider === "paypal" ? "paypal" : "donation"}/manage` ||
       url.search ||
-      !/^#[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.m1-[a-f0-9]{64}$/.test(
-        url.hash,
-      )
+      !new RegExp(
+        `^#[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\\.${gift.provider === "paypal" ? "m1" : "w1"}-[a-f0-9]{64}$`,
+      ).test(url.hash)
     )
       throw new Error("invalid_donation_management_link");
     managementUrl = url.href;
@@ -410,7 +439,14 @@ export async function deliverDonationEmail(
 ) {
   const valid = validNotice(gift),
     c = valid ? donationEmailSettings(env, valid.environment) : null;
-  if (!c || !valid || Date.parse(valid.occurredAt) < c.start)
+  if (
+    !c ||
+    !valid ||
+    Date.parse(valid.occurredAt) < c.start ||
+    (valid.environment === "production" &&
+      valid.provider === "wompi" &&
+      env.WOMPI_LIVE_EMAILS_ENABLED !== "review")
+  )
     return { status: "disabled" as const };
   if (
     !intendedAudience(valid.status ?? "APPROVED", audience) ||
@@ -419,7 +455,7 @@ export async function deliverDonationEmail(
     return { status: "skipped" as const };
   if (
     audience === "donor" &&
-    valid.provider === "paypal" &&
+    (valid.provider === "paypal" || valid.environment === "production") &&
     valid.frequency === "monthly" &&
     (valid.status ?? "APPROVED") === "APPROVED" &&
     !context.managementUrl

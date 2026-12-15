@@ -26,6 +26,9 @@ export default async function Page({
   const provider = query.provider === "paypal" ? "paypal" : "wompi";
   const suffix = new URLSearchParams({
     provider,
+    ...(query.environment === "production"
+      ? { environment: "production" }
+      : {}),
     ...(donation ? { donation } : {}),
     ...(typeof query.id === "string" ? { id: query.id } : {}),
   });
@@ -47,6 +50,9 @@ export default async function Page({
       ) : (
         <DonationResult
           lang={lang}
+          environment={
+            query.environment === "production" ? "production" : "sandbox"
+          }
           donation={donation}
           transactionId={typeof query.id === "string" ? query.id : undefined}
         />

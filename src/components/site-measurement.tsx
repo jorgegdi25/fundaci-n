@@ -22,7 +22,9 @@ export function SiteMeasurement({
   // Review and monthly management fragments contain private capabilities.
   const enabled =
     siteEnabled &&
-    !/^\/(es|en)\/(?:prueba-real|paypal\/manage)\/?$/.test(pathname);
+    !/^\/(es|en)\/(?:prueba-real|prueba-wompi|paypal\/manage|donation\/manage)\/?$/.test(
+      pathname,
+    );
   const [loadContainer, setLoadContainer] = useState(false);
   const [allowed, setAllowed] = useState(false);
   const started = useRef(false);
