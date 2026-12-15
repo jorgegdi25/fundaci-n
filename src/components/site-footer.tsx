@@ -30,7 +30,13 @@ const pages: { key: PageKey; es: string; en: string }[] = [
   { key: "about", es: "Conoce la fundación", en: "About the foundation" },
 ];
 
-export function Footer({ lang }: { lang: Lang }) {
+export function Footer({
+  lang,
+  paymentProvider,
+}: {
+  lang: Lang;
+  paymentProvider?: "wompi";
+}) {
   const es = lang === "es";
   const channel = useDonationChannel();
   return (
@@ -269,17 +275,21 @@ export function Footer({ lang }: { lang: Lang }) {
           </div>
           <p className={styles.preview}>
             <span aria-hidden="true" />
-            {channel === "sandbox"
+            {paymentProvider === "wompi"
               ? es
-                ? "Vista previa · Contenido en revisión · Sin cobros reales"
-                : "Preview · Content under review · No real payments"
-              : channel === "paypal-live"
+                ? "Donaciones procesadas en Wompi"
+                : "Donations processed by Wompi"
+              : channel === "sandbox"
                 ? es
-                  ? "Donaciones procesadas en PayPal · Pagos reales"
-                  : "Donations processed by PayPal · Real payments"
-                : es
-                  ? "Donaciones procesadas en la plataforma de Wompi"
-                  : "Donations processed on Wompi’s platform"}
+                  ? "Vista previa · Contenido en revisión · Sin cobros reales"
+                  : "Preview · Content under review · No real payments"
+                : channel === "paypal-live"
+                  ? es
+                    ? "Donaciones procesadas en PayPal · Pagos reales"
+                    : "Donations processed by PayPal · Real payments"
+                  : es
+                    ? "Donaciones procesadas en la plataforma de Wompi"
+                    : "Donations processed on Wompi’s platform"}
           </p>
         </div>
       </footer>

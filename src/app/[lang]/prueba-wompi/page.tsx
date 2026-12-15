@@ -9,11 +9,19 @@ import {
   wompiReviewAccess,
   wompiLiveConfig,
 } from "@/lib/wompi-live";
-export const metadata: Metadata = {
-  title: "Prueba real · Wompi",
-  robots: { index: false, follow: false },
-  referrer: "no-referrer",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}): Promise<Metadata> {
+  const { lang } = await params;
+  return {
+    title:
+      lang === "es" ? "Prueba real · Wompi" : "Live donation review · Wompi",
+    robots: { index: false, follow: false },
+    referrer: "no-referrer",
+  };
+}
 export default async function Page({
   params,
 }: {
@@ -40,7 +48,7 @@ export default async function Page({
       ) : (
         <PayPalReviewEntry lang={lang} provider="wompi" />
       )}
-      <Footer lang={lang} />
+      <Footer lang={lang} paymentProvider="wompi" />
     </>
   );
 }

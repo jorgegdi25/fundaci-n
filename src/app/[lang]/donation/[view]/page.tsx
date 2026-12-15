@@ -61,7 +61,7 @@ export default async function Page({
         }
         transactionId={typeof query.id === "string" ? query.id : undefined}
       />
-      <Footer lang={lang} />
+      <Footer lang={lang} paymentProvider="wompi" />
     </>
   );
 }
