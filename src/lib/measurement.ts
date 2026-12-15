@@ -1,6 +1,6 @@
 import { routeNames } from "./i18n.ts";
 
-export const tagManagerId = "GTM-5WPWPG67";
+export const tagManagerId = "GTM-KBQZZQ26";
 export const consentStorageKey = "alma-consent-v1";
 export type MeasurementConsent = { analytics: boolean; marketing: boolean };
 export type MeasurementEvent =
