@@ -4,7 +4,8 @@
   "observed": {
     "paymentReview": "The completed USD 1 gift was recorded as one-time; a separate, earlier monthly attempt was pending approval. These are distinct provider resources.",
     "reproducedUiIssue": "On /es/prueba-real, choosing monthly and then reloading reset the selection to one-time. This is a confirmed UI issue, not proof of the exact sequence followed by the donor.",
-    "missingEmailLink": "The previous receipt template contained no personal monthly management link."
+    "missingEmailLink": "The previous receipt template contained no personal monthly management link.",
+    "previousMonthlyAttempt": "Authenticated lookup of the earlier pending monthly attempt reached PayPal, which returned HTTP 404 for the billing resource. The local record was still APPROVAL_PENDING with no confirmed monthly payments. This does not establish that a subscription is cancelled or explain why PayPal no longer returns the resource."
   },
   "changes": [
     "Live checkout requires an explicit frequency choice; the choice persists across reloads and language changes in the same browser tab.",
@@ -14,7 +15,8 @@
     "The signature is independent of the temporary review invite and PayPal credentials. Preserve the management signing key; replacing it invalidates emailed management links.",
     "Opening a management link only refreshes the status. Cancellation still requires the donor's explicit two-step confirmation and canonical confirmation from PayPal.",
     "The existing cancellation notice is delivered only after PayPal confirms the subscription is cancelled, with existing retry deduplication.",
-    "Tag Manager does not load on private monthly management pages."
+    "Tag Manager does not load on private monthly management pages.",
+    "A canonical subscription GET returning 404 shows an explicit unavailable-state notice, preserves the last verified record and does not announce approval, cancellation or send a receipt. Other provider failures still fail closed."
   ],
   "configuration": {
     "key": "PAYPAL_MANAGEMENT_LINK_SECRET",

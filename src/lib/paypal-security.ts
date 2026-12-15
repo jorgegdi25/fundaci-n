@@ -29,6 +29,19 @@ export function decimalCents(value: unknown) {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 export const decimalAmount = (cents: number) => (cents / 100).toFixed(2);
+// A missing subscription lookup is distinct from a failed transaction list,
+// an authentication failure or a cancellation. It does not prove cancellation.
+export function missingPayPalSubscription(
+  status: number,
+  path: string,
+  writing: boolean,
+) {
+  return (
+    !writing &&
+    status === 404 &&
+    /^\/v1\/billing\/subscriptions\/I-[A-Z0-9]{8,24}\?fields=plan$/.test(path)
+  );
+}
 export function validatePayPalGift(v: Record<string, unknown>) {
   const amount = decimalCents(v.amount);
   if (amount === null || amount < 100 || amount > 1000000) return null;

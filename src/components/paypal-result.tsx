@@ -21,6 +21,7 @@ type Gift = {
   nextCharge: string | null;
   cancelled: boolean;
   environment: string;
+  subscriptionUnavailable?: boolean;
 };
 export function PayPalResult({
   lang,
@@ -154,7 +155,8 @@ export function PayPalResult({
                   : testMode
                     ? "Thank you from the heart! Your test gift was confirmed."
                     : "Thank you from the heart! Your gift was confirmed."
-                : gift?.subscriptionState === "ACTIVE"
+                : gift?.subscriptionState === "ACTIVE" &&
+                    !gift.subscriptionUnavailable
                   ? es
                     ? "Tu aporte mensual está autorizado."
                     : "Your monthly gift is authorized."
@@ -193,6 +195,13 @@ export function PayPalResult({
                 </dd>
               </div>
             </dl>
+            {gift.subscriptionUnavailable && (
+              <p role="status">
+                {es
+                  ? "PayPal no encuentra este intento de suscripción. La web no puede confirmar que exista una mensualidad activa ni que esté cancelada. Revisa los pagos automáticos de tu cuenta PayPal o contacta a la fundación antes de iniciar otro aporte mensual."
+                  : "PayPal could not find this subscription attempt. The website cannot confirm whether a monthly gift is active or cancelled. Check automatic payments in your PayPal account or contact the foundation before starting another monthly gift."}
+              </p>
+            )}
             {!paid && !gift.cancelled && (
               <p>
                 {gift.status === "REVIEW"
@@ -212,22 +221,24 @@ export function PayPalResult({
             )}
             {gift.frequency === "monthly" && !gift.cancelled && (
               <>
-                {gift.subscriptionState === "ACTIVE" && gift.nextCharge && (
-                  <p>
-                    {es
-                      ? testMode
-                        ? "Próximo aporte mensual de prueba: "
-                        : "Próximo aporte mensual: "
-                      : testMode
-                        ? "Next test monthly gift: "
-                        : "Next monthly gift: "}
-                    {new Intl.DateTimeFormat(es ? "es-CO" : "en-US", {
-                      dateStyle: "long",
-                      timeZone: "America/Bogota",
-                    }).format(new Date(gift.nextCharge))}
-                    .
-                  </p>
-                )}
+                {!gift.subscriptionUnavailable &&
+                  gift.subscriptionState === "ACTIVE" &&
+                  gift.nextCharge && (
+                    <p>
+                      {es
+                        ? testMode
+                          ? "Próximo aporte mensual de prueba: "
+                          : "Próximo aporte mensual: "
+                        : testMode
+                          ? "Next test monthly gift: "
+                          : "Next monthly gift: "}
+                      {new Intl.DateTimeFormat(es ? "es-CO" : "en-US", {
+                        dateStyle: "long",
+                        timeZone: "America/Bogota",
+                      }).format(new Date(gift.nextCharge))}
+                      .
+                    </p>
+                  )}
                 {gift.subscriptionState === "SUSPENDED" && (
                   <p>
                     {es
@@ -247,7 +258,8 @@ export function PayPalResult({
                     testMode={gift.environment !== "production"}
                   />
                 )}
-                {["ACTIVE", "SUSPENDED"].includes(gift.subscriptionState) &&
+                {!gift.subscriptionUnavailable &&
+                  ["ACTIVE", "SUSPENDED"].includes(gift.subscriptionState) &&
                   (cancelReview ? (
                     <div className="cancel-review">
                       <p>

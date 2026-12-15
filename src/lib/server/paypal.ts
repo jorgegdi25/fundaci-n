@@ -26,6 +26,7 @@ import {
   safePayPalId,
   webhookHeaders,
   eventPaymentId,
+  missingPayPalSubscription,
   type PayPalContract,
 } from "../paypal-security";
 type Gift = PayPalContract & {
@@ -130,6 +131,8 @@ export function createPayPalService(environment: PayPalEnvironment) {
         status: response.status,
         resource: path.split("/")[2],
       });
+      if (missingPayPalSubscription(response.status, path, Boolean(body)))
+        throw new PaymentError("paypal_subscription_unavailable", 502);
       throw new PaymentError("confirmation_pending", 502);
     }
     return data;
@@ -457,7 +460,23 @@ export function createPayPalService(environment: PayPalEnvironment) {
   async function status(request: Request, body: Record<string, unknown>) {
     const gift = await owned(request, body);
     if (gift.order_id) await syncOrder(gift);
-    if (gift.subscription_id) await syncSubscription(gift);
+    if (gift.subscription_id) {
+      try {
+        await syncSubscription(gift);
+      } catch (error) {
+        if (
+          !(error instanceof PaymentError) ||
+          error.code !== "paypal_subscription_unavailable"
+        )
+          throw error;
+        // Preserve the last verified record. A provider 404 is never an
+        // authorization, cancellation, refund or receipt-producing event.
+        return {
+          ...(await publicStatus(gift.id)),
+          subscriptionUnavailable: true,
+        };
+      }
+    }
     return publicStatus(gift.id);
   }
   async function captureApprovedOrder(gift: Gift) {

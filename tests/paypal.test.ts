@@ -1,5 +1,21 @@
 import test from "node:test";
+import { missingPayPalSubscription } from "../src/lib/paypal-security.ts";
 import assert from "node:assert/strict";
+
+test("only a missing canonical subscription lookup gets the unavailable state", () => {
+  const lookup = "/v1/billing/subscriptions/I-TESTSUBSCRIPTION?fields=plan";
+  assert.equal(missingPayPalSubscription(404, lookup, false), true);
+  assert.equal(missingPayPalSubscription(404, lookup, true), false);
+  for (const status of [400, 401, 403, 429, 500, 502])
+    assert.equal(missingPayPalSubscription(status, lookup, false), false);
+  for (const path of [
+    "/v1/billing/subscriptions/I-TESTSUBSCRIPTION/transactions",
+    "/v1/billing/subscriptions/I-TESTSUBSCRIPTION/cancel",
+    "/v2/checkout/orders/TESTORDER1234",
+    "/v1/billing/subscriptions/not-a-subscription?fields=plan",
+  ])
+    assert.equal(missingPayPalSubscription(404, path, false), false);
+});
 import {
   decimalCents,
   validatePayPalGift,
