@@ -105,10 +105,21 @@ export function DonationForm({
         setAmount(donationAmounts[saved][0]);
         setFrequencyChosen(true);
       }
+      if (channel === "live") {
+        const savedCurrency = sessionStorage.getItem(
+          "alma-live-donation-currency",
+        );
+        if (
+          savedCurrency === "COP" ||
+          savedCurrency === "USD" ||
+          savedCurrency === "EUR"
+        )
+          setCurrency(savedCurrency);
+      }
     } catch {
       // Explicit selection still works when storage is unavailable.
     }
-  }, [realPayments, frequencyStorageKey]);
+  }, [channel, realPayments, frequencyStorageKey]);
   useEffect(() => {
     if (channel === "external") return;
     const controller = new AbortController();
@@ -442,6 +453,16 @@ export function DonationForm({
             onChange={(e) => {
               const nextCurrency = e.target.value as "COP" | PayPalCurrency;
               setCurrency(nextCurrency);
+              if (channel === "live") {
+                try {
+                  sessionStorage.setItem(
+                    "alma-live-donation-currency",
+                    nextCurrency,
+                  );
+                } catch {
+                  /* The selected value still applies. */
+                }
+              }
               setInternationalIndex(0);
               setReviewed(false);
               setError("");
