@@ -12,6 +12,7 @@ export const wompiTransactionStatuses = [
 export type WompiTransactionStatus = (typeof wompiTransactionStatuses)[number];
 type NoticeStatus = WompiTransactionStatus | "ABANDONED" | "CANCELLED";
 type Audience = "donor" | "foundation";
+export type DonationMessageContext = { managementUrl?: string };
 
 export type DonationNotice = {
   provider: "wompi" | "paypal";
@@ -95,7 +96,11 @@ const escape = (value: string) =>
         c
       ]!,
   );
-export function donationMessage(input: DonationNotice, audience: Audience) {
+export function donationMessage(
+  input: DonationNotice,
+  audience: Audience,
+  context: DonationMessageContext = {},
+) {
   const gift = validNotice(input);
   if (!gift) throw new Error("invalid_donation_notice");
   const es = gift.lang === "es";
@@ -277,7 +282,43 @@ export function donationMessage(input: DonationNotice, audience: Audience) {
       "https://chat.whatsapp.com/Kd38mXQ7kYgB1jdDkr6QBt",
     ],
   ];
+  let managementUrl: string | undefined;
+  if (
+    audience === "donor" &&
+    gift.provider === "paypal" &&
+    gift.frequency === "monthly" &&
+    status === "APPROVED" &&
+    context.managementUrl
+  ) {
+    const url = new URL(context.managementUrl);
+    const host =
+      gift.environment === "production"
+        ? "https://fundacionalmaarcoiris.org"
+        : "https://fundacion-alma-arcoiris.vercel.app";
+    if (
+      url.origin !== host ||
+      url.username ||
+      url.password ||
+      url.pathname !== `/${gift.lang}/paypal/manage` ||
+      url.search ||
+      !/^#[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.m1-[a-f0-9]{64}$/.test(
+        url.hash,
+      )
+    )
+      throw new Error("invalid_donation_management_link");
+    managementUrl = url.href;
+  }
   const links = [
+    ...(managementUrl
+      ? [
+          [
+            es
+              ? "Gestionar o cancelar mi aporte mensual"
+              : "Manage or cancel my monthly gift",
+            managementUrl,
+          ],
+        ]
+      : []),
     ...(status === "APPROVED" ? approvedLinks : []),
     [
       es ? "Contactar por WhatsApp" : "Contact us on WhatsApp",
@@ -293,11 +334,23 @@ export function donationMessage(input: DonationNotice, audience: Audience) {
     warning,
     ...fields.map(([label, value]) => `${label}: ${value}`),
     explanation,
+    ...(managementUrl
+      ? [
+          es
+            ? "Guarda este enlace personal. Permite consultar y cancelar los próximos aportes desde otro dispositivo. Abrirlo no cancela la mensualidad: debes pulsar «Cancelar mi aporte mensual» y confirmar. No compartas este enlace."
+            : "Save this personal link. It lets you view and cancel future gifts from another device. Opening it does not cancel the subscription: select ‘Cancel my monthly gift’ and confirm. Do not share this link.",
+        ]
+      : []),
     ...links.map(([label, url]) => `${label}: ${url}`),
     contact,
   ].join("\n\n");
   const brandHeader = `<a href="https://fundacionalmaarcoiris.org/${gift.lang}" style="display:inline-block;text-decoration:none"><img src="https://fundacionalmaarcoiris.org/images/logo-email.png" alt="Fundación Alma Arcoíris" width="128" height="143" style="display:block;width:128px;max-width:100%;height:auto;border:0;margin:0 0 16px"></a>`;
-  const html = `<!doctype html><html lang="${gift.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f5f5f0;color:#272d29;font-family:Arial,sans-serif;font-size:18px;line-height:1.6"><table role="presentation" style="width:100%;max-width:640px;margin:24px auto;background:#fff;border-radius:18px"><tr><td style="padding:32px">${brandHeader}<p style="color:#534a8f;font-weight:bold">Fundación Alma Arcoíris</p><h1 style="font-size:28px;line-height:1.3">${escape(title)}</h1><p style="padding:16px;background:#fff3cf;border-radius:8px">${escape(warning)}</p><table style="width:100%;font-size:18px">${fields.map(([label, value]) => `<tr><th scope="row" style="text-align:left;padding:8px 12px 8px 0">${escape(label)}</th><td style="padding:8px 0;overflow-wrap:anywhere">${escape(value)}</td></tr>`).join("")}</table><p>${escape(explanation)}</p>${links.map(([label, url]) => `<p><a href="${url}" style="color:#534a8f;font-weight:bold">${escape(label)} ↗</a></p>`).join("")}<p style="font-size:16px">${escape(contact)}</p></td></tr></table></body></html>`;
+  const managementHelp = managementUrl
+    ? es
+      ? "Guarda este enlace personal para consultar y cancelar futuros aportes. Abrirlo no cancela la mensualidad: pulsa «Cancelar mi aporte mensual» y confirma. No compartas este enlace."
+      : "Save this personal link to view and cancel future gifts. Opening it does not cancel the subscription: select ‘Cancel my monthly gift’ and confirm. Do not share this link."
+    : "";
+  const html = `<!doctype html><html lang="${gift.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f5f5f0;color:#272d29;font-family:Arial,sans-serif;font-size:18px;line-height:1.6"><table role="presentation" style="width:100%;max-width:640px;margin:24px auto;background:#fff;border-radius:18px"><tr><td style="padding:32px">${brandHeader}<p style="color:#534a8f;font-weight:bold">Fundación Alma Arcoíris</p><h1 style="font-size:28px;line-height:1.3">${escape(title)}</h1><p style="padding:16px;background:#fff3cf;border-radius:8px">${escape(warning)}</p><table style="width:100%;font-size:18px">${fields.map(([label, value]) => `<tr><th scope="row" style="text-align:left;padding:8px 12px 8px 0">${escape(label)}</th><td style="padding:8px 0;overflow-wrap:anywhere">${escape(value)}</td></tr>`).join("")}</table><p>${escape(explanation)}</p>${managementHelp ? `<p>${escape(managementHelp)}</p>` : ""}${links.map(([label, url]) => `<p><a href="${escape(url)}" style="color:#534a8f;font-weight:bold">${escape(label)} ↗</a></p>`).join("")}<p style="font-size:16px">${escape(contact)}</p></td></tr></table></body></html>`;
   return { subject, text, html };
 }
 
@@ -353,6 +406,7 @@ export async function deliverDonationEmail(
   audience: Audience,
   env: Record<string, string | undefined>,
   fetcher: typeof fetch = fetch,
+  context: DonationMessageContext = {},
 ) {
   const valid = validNotice(gift),
     c = valid ? donationEmailSettings(env, valid.environment) : null;
@@ -363,6 +417,14 @@ export async function deliverDonationEmail(
     (audience === "donor" && !valid.email)
   )
     return { status: "skipped" as const };
+  if (
+    audience === "donor" &&
+    valid.provider === "paypal" &&
+    valid.frequency === "monthly" &&
+    (valid.status ?? "APPROVED") === "APPROVED" &&
+    !context.managementUrl
+  )
+    throw new Error("donation_management_link_required");
   const response = await fetcher("https://api.resend.com/emails", {
     method: "POST",
     cache: "no-store",
@@ -381,7 +443,7 @@ export async function deliverDonationEmail(
             : valid.email!),
       ],
       reply_to: "contacto@fundacionalmaarcoiris.org",
-      ...donationMessage(valid, audience),
+      ...donationMessage(valid, audience, context),
     }),
   });
   const data = await response.json().catch(() => null);

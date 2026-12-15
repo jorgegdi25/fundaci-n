@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-15",
+  "scope": "Monthly PayPal receipt management links and preservation of the reviewed donation frequency. Public checkout activation is outside this change.",
+  "observed": {
+    "paymentReview": "The completed USD 1 gift was recorded as one-time; a separate, earlier monthly attempt was pending approval. These are distinct provider resources.",
+    "reproducedUiIssue": "On /es/prueba-real, choosing monthly and then reloading reset the selection to one-time. This is a confirmed UI issue, not proof of the exact sequence followed by the donor.",
+    "missingEmailLink": "The previous receipt template contained no personal monthly management link."
+  },
+  "changes": [
+    "Live checkout requires an explicit frequency choice; the choice persists across reloads and language changes in the same browser tab.",
+    "The review freezes amount, currency, frequency and cause for the PayPal approval flow; the form cannot be edited while that flow is busy.",
+    "A verified monthly payment adds a personal management link to the donor receipt in Spanish and English. Internal foundation mail never receives that private capability.",
+    "Management links are signed using PAYPAL_MANAGEMENT_LINK_SECRET, scoped to one gift and one environment. Existing browser ownership tokens remain supported.",
+    "The signature is independent of the temporary review invite and PayPal credentials. Preserve the management signing key; replacing it invalidates emailed management links.",
+    "Opening a management link only refreshes the status. Cancellation still requires the donor's explicit two-step confirmation and canonical confirmation from PayPal.",
+    "The existing cancellation notice is delivered only after PayPal confirms the subscription is cancelled, with existing retry deduplication.",
+    "Tag Manager does not load on private monthly management pages."
+  ],
+  "configuration": {
+    "key": "PAYPAL_MANAGEMENT_LINK_SECRET",
+    "format": "64 random hexadecimal characters",
+    "isolation": "Different Secret values for Production and Preview. Never expose to NEXT_PUBLIC_, logs or version control.",
+    "schemaMigration": false,
+    "checkoutStage": "Preserve the existing private Live review stage."
+  },
+  "verification": {
+    "local": "PayPal contract, ownership, receipt delivery, bilingual management link and cancellation notice tests; TypeScript check.",
+    "deployment": "Verify READY deployment, retained monthly selection after reload and language change, signed management access, rejection of a capability on a one-time gift, private invitation readiness, and public Wompi availability.",
+    "humanFinancialTest": "The client must personally authorize a new monthly donation, verify both receipts, open the emailed management link and confirm cancellation. No automated payment, subscription approval or real cancellation is part of verification."
+  }
+}

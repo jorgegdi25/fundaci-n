@@ -8,6 +8,10 @@ import { sha256, secureEqual } from "../wompi-security";
 import { queueDonationNotice } from "./donation-communications";
 import { paypalCancellationNotice } from "../paypal-cancellation-notice";
 import {
+  validPayPalManagementAccess,
+  paypalManagementKeyConfigured,
+} from "../paypal-management-link";
+import {
   validLiveMonthlyPlan,
   paypalLiveEventTypes,
   paypalLiveWebhookUrl,
@@ -134,6 +138,10 @@ export function createPayPalService(environment: PayPalEnvironment) {
   // authenticates with Live PayPal and never provisions or charges anything.
   async function reviewReady() {
     await ready();
+    if (
+      !paypalManagementKeyConfigured(process.env.PAYPAL_MANAGEMENT_LINK_SECRET)
+    )
+      throw new PaymentError("review_unavailable", 503);
     const c = config();
     const product = process.env.PAYPAL_LIVE_PRODUCT_ID;
     if (environment !== "production" || !product)
@@ -183,13 +191,18 @@ export function createPayPalService(environment: PayPalEnvironment) {
       .find((v) => v.startsWith(`${cookieName(id)}=`))
       ?.split("=")[1];
     const access = typeof body.access === "string" ? body.access : cookie;
-    if (!access || !/^[a-f0-9]{64}$/.test(access))
+    if (!access || !/^(?:[a-f0-9]{64}|m1-[a-f0-9]{64})$/.test(access))
       throw new PaymentError("not_found", 404);
     const rows = await database()`SELECT * FROM paypal_gifts WHERE id=${id}`;
     if (
       !rows[0] ||
       rows[0].environment !== environment ||
-      !secureEqual(rows[0].access_hash, sha256(access))
+      (!secureEqual(rows[0].access_hash, sha256(access)) &&
+        !validPayPalManagementAccess(
+          access,
+          rows[0] as Gift,
+          process.env.PAYPAL_MANAGEMENT_LINK_SECRET,
+        ))
     )
       throw new PaymentError("not_found", 404);
     return rows[0] as Gift;
@@ -197,6 +210,11 @@ export function createPayPalService(environment: PayPalEnvironment) {
   async function create(body: Record<string, unknown>) {
     const gift = validatePayPalGift(body);
     if (!gift) throw new PaymentError("invalid_request", 400);
+    if (
+      gift.frequency === "monthly" &&
+      !paypalManagementKeyConfigured(process.env.PAYPAL_MANAGEMENT_LINK_SECRET)
+    )
+      throw new PaymentError("paypal_management_unavailable", 503);
     const c = config(),
       sql = database(),
       id = randomUUID(),

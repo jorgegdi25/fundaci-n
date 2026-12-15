@@ -59,6 +59,8 @@ export function DonationForm({
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [frequency, setFrequency] = useState<Frequency>(initialFrequency);
+  const [frequencyChosen, setFrequencyChosen] = useState(!livePayPal);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [amount, setAmount] = useState<number | null>(
     donationAmounts[initialFrequency][0],
   );
@@ -68,6 +70,14 @@ export function DonationForm({
   const [internalDestination, setDestination] = useState(cause);
   const destination = selectedCause ?? internalDestination;
   const [reviewed, setReviewed] = useState(false);
+  const [reviewSnapshot, setReviewSnapshot] = useState<{
+    frequency: Frequency;
+    currency: "COP" | PayPalCurrency;
+    amount: number;
+    cause: string;
+    formatted: string;
+    supportDetails: string | null;
+  } | null>(null);
   const [sandbox, setSandbox] = useState(false);
   const [currency, setCurrency] = useState<"COP" | PayPalCurrency>(
     livePayPal ? "USD" : "COP",
@@ -79,6 +89,19 @@ export function DonationForm({
   const [euroRate, setEuroRate] = useState<EuroReferenceRate | null>(null);
   const [euroRateUnavailable, setEuroRateUnavailable] = useState(false);
   const [paypalReady, setPaypalReady] = useState(false);
+  useEffect(() => {
+    if (!livePayPal) return;
+    try {
+      const saved = sessionStorage.getItem("alma-paypal-review-frequency");
+      if (saved === "monthly" || saved === "once") {
+        setFrequency(saved);
+        setAmount(donationAmounts[saved][0]);
+        setFrequencyChosen(true);
+      }
+    } catch {
+      // Explicit selection still works when storage is unavailable.
+    }
+  }, [livePayPal]);
   useEffect(() => {
     if (channel === "external") return;
     const controller = new AbortController();
@@ -124,8 +147,16 @@ export function DonationForm({
   useEffect(() => {
     if (channel === "external" || cause !== "el-cairo") return;
     const selectMonthly = (event: Event) => {
-      if ((event as CustomEvent).detail !== cause) return;
+      if (checkoutBusy || (event as CustomEvent).detail !== cause) return;
       setFrequency("monthly");
+      setFrequencyChosen(true);
+      if (livePayPal) {
+        try {
+          sessionStorage.setItem("alma-paypal-review-frequency", "monthly");
+        } catch {
+          // The selected frequency still applies to this page.
+        }
+      }
       setDestination(cause);
       setAmount(donationAmounts.monthly[0]);
       setInternationalIndex(0);
@@ -135,7 +166,7 @@ export function DonationForm({
     window.addEventListener("alma:monthly-sponsorship", selectMonthly);
     return () =>
       window.removeEventListener("alma:monthly-sponsorship", selectMonthly);
-  }, [channel, cause]);
+  }, [channel, cause, checkoutBusy, livePayPal]);
   if (channel === "external")
     return <LegacyDonationCard lang={lang} compact={compact} />;
   const fmt = (v: number) =>
@@ -236,8 +267,36 @@ export function DonationForm({
         : "Mhuysqa Revival (Knowledge keepers and Casa de Pensamiento)",
     });
   }
+  const currentSummary = {
+    frequency,
+    currency,
+    amount: total,
+    cause: destination,
+    formatted,
+    supportDetails:
+      supportPercentage > 0 && contribution
+        ? `${formatMoney(selected)} + ${formatMoney(contribution.support)} (${supportPercentage}%)`
+        : null,
+  };
+  const summary = reviewSnapshot ?? currentSummary;
+  const openReview = () => {
+    // PayPal keeps the exact contract the donor reviewed, even when the
+    // background page changes while its approval window is open.
+    setReviewSnapshot(currentSummary);
+    setReviewed(true);
+    dialog.current?.showModal();
+  };
   const review = (e: React.FormEvent) => {
     e.preventDefault();
+    if (checkoutBusy) return;
+    if (livePayPal && !frequencyChosen) {
+      setError(
+        es
+          ? "Selecciona «Mensualmente» o «Una sola vez» antes de continuar."
+          : "Choose ‘Monthly’ or ‘One time’ before continuing.",
+      );
+      return;
+    }
     if (currency !== "COP") {
       const cents = decimalCents(internationalValue);
       if (
@@ -255,8 +314,7 @@ export function DonationForm({
         return;
       }
       setError("");
-      setReviewed(true);
-      dialog.current?.showModal();
+      openReview();
       return;
     }
     const result = validateDonation({
@@ -273,8 +331,7 @@ export function DonationForm({
       return;
     }
     setError("");
-    setReviewed(true);
-    dialog.current?.showModal();
+    openReview();
   };
   return (
     <div
@@ -303,7 +360,7 @@ export function DonationForm({
             ? "Puedes apoyar desde $9.900 COP mensuales."
             : "You can contribute from COP $9,900 per month."}
       </p>
-      <form onSubmit={review}>
+      <form onSubmit={review} inert={checkoutBusy} aria-busy={checkoutBusy}>
         <fieldset className="frequency">
           <legend className="sr-only">
             {es ? "Frecuencia del aporte" : "Donation frequency"}
@@ -312,9 +369,17 @@ export function DonationForm({
             <button
               type="button"
               key={f}
-              aria-pressed={frequency === f}
+              aria-pressed={frequencyChosen && frequency === f}
               onClick={() => {
                 setFrequency(f);
+                setFrequencyChosen(true);
+                if (livePayPal) {
+                  try {
+                    sessionStorage.setItem("alma-paypal-review-frequency", f);
+                  } catch {
+                    // The current selection does not depend on storage.
+                  }
+                }
                 setAmount(donationAmounts[f][0]);
                 setInternationalIndex(0);
                 setReviewed(false);
@@ -332,18 +397,22 @@ export function DonationForm({
                     ? "Donación Única"
                     : "Una sola vez"
                   : "One time"}
-              {frequency === f && <Check size={15} />}
+              {frequencyChosen && frequency === f && <Check size={15} />}
             </button>
           ))}
         </fieldset>
         <p className="donation-frequency-notice" aria-live="polite">
-          {frequency === "once"
+          {!frequencyChosen
             ? es
-              ? "Donación única: un solo cobro, sin suscripción."
-              : "One-time gift: one charge, no subscription."
-            : es
-              ? "Donación mensual: cobros automáticos cada mes hasta que la canceles."
-              : "Monthly gift: automatic charges every month until you cancel."}
+              ? "Elige si quieres hacer un aporte mensual o una donación única."
+              : "Choose a monthly gift or a one-time donation."
+            : frequency === "once"
+              ? es
+                ? "Donación única: un solo cobro, sin suscripción."
+                : "One-time gift: one charge, no subscription."
+              : es
+                ? "Donación mensual: cobros automáticos cada mes hasta que la canceles."
+                : "Monthly gift: automatic charges every month until you cancel."}
         </p>
         <div className="field donation-currency">
           <label htmlFor={`${id}-currency`}>
@@ -575,13 +644,25 @@ export function DonationForm({
           </p>
         )}
         <button className="button gold full" type="submit">
-          {missionPage
-            ? es
-              ? "Donar ahora de forma segura"
-              : "Donate securely now"
-            : es
-              ? "Revisar mi aporte"
-              : "Review my gift"}
+          {livePayPal
+            ? !frequencyChosen
+              ? es
+                ? "Seleccionar frecuencia del aporte"
+                : "Select gift frequency"
+              : frequency === "monthly"
+                ? es
+                  ? "Revisar aporte mensual"
+                  : "Review monthly gift"
+                : es
+                  ? "Revisar aporte único"
+                  : "Review one-time gift"
+            : missionPage
+              ? es
+                ? "Donar ahora de forma segura"
+                : "Donate securely now"
+              : es
+                ? "Revisar mi aporte"
+                : "Review my gift"}
           <ArrowUpRight size={19} />
         </button>
         <p className="payment-notice">
@@ -604,6 +685,13 @@ export function DonationForm({
             : "Legal note: 85% goes to materials, community work and logistics for each project, and 15% to coordination, monitoring and accountability."}
         </p>
       </form>
+      {checkoutBusy && (
+        <p role="status" className="donation-frequency-notice">
+          {es
+            ? "Continúa con la autorización en PayPal. Para cambiar el aporte, cierra primero la ventana de PayPal y vuelve al resumen."
+            : "Continue the authorization in PayPal. To change your gift, first close the PayPal window and return to the summary."}
+        </p>
+      )}
       <dialog
         ref={dialog}
         className="dialog"
@@ -626,15 +714,23 @@ export function DonationForm({
           {es ? "GRACIAS POR QUERER SUMARTE" : "THANK YOU FOR YOUR SUPPORT"}
         </span>
         <h2 id={`${id}-title`}>
-          {es
-            ? "Tu intención hace la diferencia."
-            : "Your support makes a difference."}
+          {livePayPal
+            ? summary.frequency === "monthly"
+              ? es
+                ? "Confirma tu aporte mensual"
+                : "Confirm your monthly gift"
+              : es
+                ? "Confirma tu aporte único"
+                : "Confirm your one-time gift"
+            : es
+              ? "Tu intención hace la diferencia."
+              : "Your support makes a difference."}
         </h2>
         <dl className="gift-summary">
           <div>
             <dt>{es ? "Frecuencia" : "Frequency"}</dt>
             <dd>
-              {frequency === "once"
+              {summary.frequency === "once"
                 ? es
                   ? "Donación única"
                   : "One-time gift"
@@ -645,44 +741,46 @@ export function DonationForm({
           </div>
           <div>
             <dt>{es ? "Proyecto" : "Project"}</dt>
-            <dd>{labels[destination]}</dd>
+            <dd>{labels[summary.cause]}</dd>
           </div>
           <div>
             <dt>{es ? "Aporte" : "Gift"}</dt>
             <dd>
-              {formatted}{" "}
-              {frequency === "monthly" ? (es ? "/ mes" : "/ month") : ""}
+              {summary.formatted}{" "}
+              {summary.frequency === "monthly"
+                ? es
+                  ? "/ mes"
+                  : "/ month"
+                : ""}
             </dd>
           </div>
-          {supportPercentage > 0 && contribution && (
+          {summary.supportDetails && (
             <div>
               <dt>{es ? "Detalle del total" : "Total breakdown"}</dt>
-              <dd>
-                {formatMoney(selected)} + {formatMoney(contribution.support)} (
-                {supportPercentage}%)
-              </dd>
+              <dd>{summary.supportDetails}</dd>
             </div>
           )}
         </dl>
         {reviewed &&
-          (currency === "COP" ? (
+          (summary.currency === "COP" ? (
             <DonationCheckout
-              key={`${frequency}-${total}-${destination}`}
+              key={`${summary.frequency}-${summary.amount}-${summary.cause}`}
               lang={lang}
-              amount={total}
-              frequency={frequency}
-              cause={destination}
+              amount={summary.amount}
+              frequency={summary.frequency}
+              cause={summary.cause}
               close={() => dialog.current?.close()}
             />
           ) : (
             <PayPalCheckout
-              key={`${currency}-${frequency}-${total}-${destination}`}
+              key={`${summary.currency}-${summary.frequency}-${summary.amount}-${summary.cause}`}
               lang={lang}
               environment={livePayPal ? "production" : "sandbox"}
-              amount={decimalAmount(Math.round(total * 100))}
-              currency={currency}
-              frequency={frequency}
-              cause={destination}
+              amount={decimalAmount(Math.round(summary.amount * 100))}
+              currency={summary.currency}
+              frequency={summary.frequency}
+              cause={summary.cause}
+              onBusyChange={setCheckoutBusy}
               close={() => dialog.current?.close()}
               reopen={() => {
                 if (!dialog.current?.open) dialog.current?.showModal();

@@ -20,6 +20,7 @@ export function PayPalCheckout({
   currency,
   frequency,
   cause,
+  onBusyChange,
   close,
   reopen,
 }: {
@@ -29,6 +30,7 @@ export function PayPalCheckout({
   currency: PayPalCurrency;
   frequency: Frequency;
   cause: string;
+  onBusyChange: (busy: boolean) => void;
   close: () => void;
   reopen: () => void;
 }) {
@@ -46,10 +48,10 @@ export function PayPalCheckout({
   const consent = useRef({ foundation: false, authorization: false });
   const intent = useRef<Promise<Intent> | null>(null);
   // Dialog callbacks change on parent renders; the SDK reads their latest values.
-  const dialog = useRef({ close, reopen });
+  const dialog = useRef({ close, reopen, onBusyChange });
   useEffect(() => {
-    dialog.current = { close, reopen };
-  }, [close, reopen]);
+    dialog.current = { close, reopen, onBusyChange };
+  }, [close, reopen, onBusyChange]);
   useEffect(() => {
     consent.current = { foundation, authorization };
     const actions = controls.current;
@@ -62,9 +64,13 @@ export function PayPalCheckout({
     let active = true;
     let button: PayPalButtonsComponent | undefined;
     const controller = new AbortController();
+    function updateBusy(value: boolean) {
+      setBusy(value);
+      dialog.current.onBusyChange(value);
+    }
     function recover(error?: unknown) {
       if (!active) return;
-      setBusy(false);
+      updateBusy(false);
       setError(
         error instanceof Error &&
           error.message.includes("checkout_contract_mismatch")
@@ -160,7 +166,7 @@ export function PayPalCheckout({
           const agreed = consent.current;
           if (!agreed.foundation || (monthly && !agreed.authorization))
             return actions.reject();
-          setBusy(true);
+          updateBusy(true);
           setError("");
           dialog.current.close();
           return actions.resolve();
@@ -190,7 +196,7 @@ export function PayPalCheckout({
         },
         onCancel: () => {
           if (!active) return;
-          setBusy(false);
+          updateBusy(false);
           setError(
             es
               ? "Cerraste PayPal. Puedes consultar el estado o continuar con el mismo aporte."
@@ -206,7 +212,7 @@ export function PayPalCheckout({
     }
     void load().catch(() => {
       if (active) {
-        setBusy(false);
+        updateBusy(false);
         setError(
           es
             ? "No pudimos cargar PayPal. Cierra este resumen e inténtalo de nuevo."
@@ -218,6 +224,7 @@ export function PayPalCheckout({
       active = false;
       controller.abort();
       controls.current = null;
+      dialog.current.onBusyChange(false);
       void button?.close().catch(() => {});
     };
   }, [

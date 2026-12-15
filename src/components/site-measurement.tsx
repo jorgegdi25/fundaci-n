@@ -19,9 +19,10 @@ export function SiteMeasurement({
   enabled: boolean;
 }) {
   const pathname = usePathname();
-  // Never load a third-party container on the temporary access page; its
-  // fragment holds the review invitation until the visitor opens the session.
-  const enabled = siteEnabled && !/^\/(es|en)\/prueba-real\/?$/.test(pathname);
+  // Review and monthly management fragments contain private capabilities.
+  const enabled =
+    siteEnabled &&
+    !/^\/(es|en)\/(?:prueba-real|paypal\/manage)\/?$/.test(pathname);
   const [loadContainer, setLoadContainer] = useState(false);
   const [allowed, setAllowed] = useState(false);
   const started = useRef(false);

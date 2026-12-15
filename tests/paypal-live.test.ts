@@ -1,4 +1,5 @@
 import test from "node:test";
+import { paypalManagementUrl } from "../src/lib/paypal-management-link.ts";
 import assert from "node:assert/strict";
 import {
   paypalLiveConfig,
@@ -157,7 +158,12 @@ test("Live emails are independently opt-in; review redirects both audiences to t
     return Response.json({ id: "fixture" });
   };
   for (const audience of ["donor", "foundation"] as const)
-    await deliverDonationEmail(gift, audience, review, mock);
+    await deliverDonationEmail(gift, audience, review, mock, {
+      managementUrl: paypalManagementUrl(
+        { ...gift, id: "11111111-1111-4111-8111-111111111111" },
+        "b".repeat(64),
+      )!,
+    });
   assert.equal(sent.length, 2);
   assert.ok(
     sent.every(
@@ -177,7 +183,12 @@ test("public Live mail uses the confirmed donor and internal address, with no fi
   };
   const publicEnv = { ...emailEnv, PAYPAL_LIVE_EMAILS_ENABLED: "public" };
   for (const audience of ["donor", "foundation"] as const)
-    await deliverDonationEmail(gift, audience, publicEnv, mock);
+    await deliverDonationEmail(gift, audience, publicEnv, mock, {
+      managementUrl: paypalManagementUrl(
+        { ...gift, id: "11111111-1111-4111-8111-111111111111" },
+        "b".repeat(64),
+      )!,
+    });
   assert.deepEqual(sent[0].to, [gift.email]);
   assert.deepEqual(sent[1].to, ["misiones@fundacionalmaarcoiris.org"]);
   assert.ok(keys.every((key) => key.includes("paypal/production/")));

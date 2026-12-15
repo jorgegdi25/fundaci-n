@@ -9,6 +9,7 @@ import {
 } from "../donation-messages";
 import { monthlyAuthorizationMinutes } from "../donations";
 import { separatePayPalDatabase, type PayPalEnvironment } from "../paypal-live";
+import { paypalManagementUrl } from "../paypal-management-link";
 
 export function communicationsDatabase(environment: PayPalEnvironment) {
   const url =
@@ -84,7 +85,12 @@ export async function flushDonationNotices(
                 WHERE subscription_id=${notice.reference} AND environment=${environment}
                 AND frequency='monthly' AND cancelled_at IS NOT NULL
                 AND amount=${notice.amountMinor} AND currency=${notice.currency}`
-            : await sql`SELECT p.status FROM paypal_payments p JOIN paypal_gifts g ON g.id=p.gift_id WHERE p.id=${notice.reference} AND g.environment=${environment}`;
+            : await sql`SELECT p.status,g.id,g.amount,g.currency,g.frequency,g.lang,g.environment
+                FROM paypal_payments p JOIN paypal_gifts g ON g.id=p.gift_id
+                WHERE p.id=${notice.reference} AND g.environment=${environment}
+                AND p.amount=${notice.amountMinor} AND p.currency=${notice.currency}
+                AND g.amount=${notice.amountMinor} AND g.currency=${notice.currency}
+                AND g.frequency=${notice.frequency}`;
       if (
         state[0]?.status !==
         (notice.provider === "wompi" || status === "CANCELLED"
@@ -104,10 +110,31 @@ export async function flushDonationNotices(
             status !== "CANCELLED")
         )
           continue;
+        let managementUrl: string | null = null;
+        if (
+          audience === "donor" &&
+          notice.provider === "paypal" &&
+          notice.frequency === "monthly" &&
+          status === "APPROVED"
+        ) {
+          managementUrl = paypalManagementUrl(
+            { ...state[0], lang: notice.lang } as {
+              id: string;
+              environment: PayPalEnvironment;
+              frequency: string;
+              lang: string;
+            },
+            process.env.PAYPAL_MANAGEMENT_LINK_SECRET,
+          );
+          if (!managementUrl)
+            throw new Error("donation_management_link_unavailable");
+        }
         const result = await deliverDonationEmail(
           notice as DonationNotice,
           audience,
           process.env,
+          fetch,
+          managementUrl ? { managementUrl } : {},
         );
         if (result.status === "disabled") continue;
         if (result.status === "skipped")
