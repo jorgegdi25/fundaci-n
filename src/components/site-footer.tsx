@@ -17,6 +17,7 @@ import {
 import { href, projectHref, type Lang, type PageKey } from "@/lib/i18n";
 import styles from "./site-footer.module.css";
 import { CommunitySignup } from "./community-signup";
+import { Consent } from "./interactions";
 import { useDonationChannel } from "./donation-channel";
 
 const pages: { key: PageKey; es: string; en: string }[] = [
@@ -297,6 +298,7 @@ export function Footer({
           </p>
         </div>
       </footer>
+      <Consent lang={lang} />
       <a
         className={styles.floatingWhatsApp}
         href="https://wa.me/573044989707"

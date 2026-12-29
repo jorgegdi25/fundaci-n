@@ -3,7 +3,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Heart, CheckCircle2, AlertCircle, RefreshCw } from "lucide-react";
 import { donationRequest } from "./donation-checkout";
 import { href, projectHref, type Lang } from "@/lib/i18n";
-import { trackCompletedDonation } from "@/lib/measurement";
+import {
+  requestEnhancedConversion,
+  trackCompletedDonation,
+} from "@/lib/measurement";
 import {
   ApprovedGiftFollowUp,
   GiftSupport,
@@ -20,6 +23,7 @@ type GiftStatus = {
   nextCharge: string | null;
   cancelled: boolean;
   environment: string;
+  emailHash?: string;
   managementUrl?: string | null;
 };
 export function DonationResult({
@@ -86,7 +90,12 @@ export function DonationResult({
     setError("");
     try {
       const result = await donationRequest(
-        { action: "status", ...identity, transactionId },
+        {
+          action: "status",
+          ...identity,
+          transactionId,
+          enhancedConversions: live && !manage && requestEnhancedConversion(),
+        },
         live ? "production" : "sandbox",
       );
       setGift(result);
@@ -100,7 +109,7 @@ export function DonationResult({
     } finally {
       setBusy(false);
     }
-  }, [identity, transactionId, es, live]);
+  }, [identity, transactionId, es, live, manage]);
   useEffect(() => {
     if (identity) void refresh();
   }, [identity, refresh]);

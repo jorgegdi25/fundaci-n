@@ -24,7 +24,7 @@
     var(--purple) 230px 100%
   );
   color: #fff;
-  padding: 48px 40px 24px;
+  padding: 48px 40px calc(100px + env(safe-area-inset-bottom));
 }
 .inner {
   width: 100%;
@@ -502,7 +502,7 @@
 }
 @media (max-width: 900px) {
   .footer {
-    padding: 32px 24px 24px;
+    padding: 32px 24px calc(100px + env(safe-area-inset-bottom));
   }
   .newsletter {
     grid-template-columns: 1fr;

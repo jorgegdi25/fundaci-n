@@ -1,8 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { Play, X, ArrowUpRight, Check, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Play, X, ArrowUpRight, Cookie, ShieldCheck } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
-import { consentStorageKey } from "@/lib/measurement";
+import {
+  saveMeasurementConsent,
+  storedMeasurementConsent,
+  type MeasurementConsent,
+} from "@/lib/measurement";
 export function VideoCard({
   id,
   image,
@@ -157,61 +161,89 @@ export function FinancialChart({ lang }: { lang: Lang }) {
 }
 export function Consent({ lang }: { lang: Lang }) {
   const es = lang === "es";
-  const [visible, setVisible] = useState(false);
-  const [config, setConfig] = useState(false);
-  const [analytics, setAnalytics] = useState(false);
-  const [marketing, setMarketing] = useState(false);
+  const label = es ? "Preferencias de cookies" : "Cookie preferences";
+  const [saved, setSaved] = useState<MeasurementConsent | null>();
+  const [draft, setDraft] = useState<MeasurementConsent | null>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    let exists = false;
-    try {
-      const saved = localStorage.getItem(consentStorageKey);
-      if (saved) {
-        const v = JSON.parse(saved);
-        if (
-          typeof v.analytics === "boolean" &&
-          typeof v.marketing === "boolean"
-        ) {
-          setAnalytics(v.analytics);
-          setMarketing(v.marketing);
-          exists = true;
-        }
-      }
-    } catch {}
-    setVisible(!exists);
-    const show = () => {
-      setVisible(true);
-      setConfig(true);
+    const sync = () => {
+      setSaved(storedMeasurementConsent());
+      setDraft(null);
     };
+    sync();
+    window.addEventListener("alma-consent-updated", sync);
+    return () => window.removeEventListener("alma-consent-updated", sync);
+  }, []);
+  const show = useCallback(() => {
+    if (document.activeElement instanceof HTMLElement)
+      opener.current = document.activeElement;
+    setDraft(saved ?? { analytics: false, marketing: false });
+  }, [saved]);
+  useEffect(() => {
     window.addEventListener("open-cookie-settings", show);
     return () => window.removeEventListener("open-cookie-settings", show);
-  }, []);
-  const save = (a: boolean, m: boolean) => {
-    const state = { analytics: a, marketing: m };
-    try {
-      localStorage.setItem(consentStorageKey, JSON.stringify(state));
-    } catch {}
-    window.dispatchEvent(
-      new CustomEvent("alma-consent-updated", { detail: state }),
+  }, [show]);
+  useEffect(() => {
+    if (draft || !opener.current) return;
+    const target = opener.current.isConnected
+      ? opener.current
+      : launcher.current;
+    target?.focus({ preventScroll: true });
+    opener.current = null;
+  }, [draft]);
+  if (saved === undefined) return null;
+  if (saved && !draft)
+    return (
+      <button
+        type="button"
+        className="consent-toggle"
+        ref={launcher}
+        aria-label={es ? "Gestionar cookies" : "Manage cookies"}
+        onClick={show}
+      >
+        <Cookie size={24} aria-hidden="true" />
+        <span>Cookies</span>
+      </button>
     );
-    setVisible(false);
-  };
-  if (!visible) return null;
   return (
     <aside
       className="consent"
       role="region"
-      aria-label={es ? "Preferencias de cookies" : "Cookie preferences"}
+      aria-label={label}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setDraft(null);
+      }}
     >
       <div>
-        <ShieldCheck size={20} />
-        <strong>{es ? "Tu privacidad importa" : "Your privacy matters"}</strong>
+        <ShieldCheck size={20} aria-hidden="true" />
+        <strong>
+          {draft
+            ? label
+            : es
+              ? "Tu privacidad importa"
+              : "Your privacy matters"}
+        </strong>
+        {draft && (
+          <button
+            className="icon-button consent-close"
+            type="button"
+            onClick={() => setDraft(null)}
+            aria-label={es ? "Cerrar sin guardar" : "Close without saving"}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        )}
       </div>
       <p>
         {es
-          ? "Usamos almacenamiento esencial para recordar tus preferencias. Si lo autorizas, Google Tag Manager permite medir las visitas y acciones en la web mediante las etiquetas de analítica o publicidad configuradas por la fundación."
-          : "We use essential storage to remember your preferences. With your permission, Google Tag Manager enables measurement of visits and actions through the analytics or advertising tags configured by the foundation."}
+          ? "Usamos cookies opcionales para analizar visitas y personalizar anuncios. Si aceptas publicidad, podemos compartir con Google un código derivado del correo de tu donación para medir qué anuncios funcionan. Puedes cambiar tu elección desde el icono de cookies."
+          : "We use optional cookies to analyse visits and personalise ads. If you allow advertising, we may share a code derived from your donation email with Google to measure which ads work. Use the cookie icon to change your choice."}{" "}
+        <a href={es ? "/es/cookies" : "/en/cookies"}>
+          {es ? "Más información" : "Learn more"}
+        </a>
       </p>
-      {config && (
+      {draft && (
         <div className="consent-options">
           <label>
             <input type="checkbox" checked disabled />
@@ -219,35 +251,52 @@ export function Consent({ lang }: { lang: Lang }) {
           </label>
           <label>
             <input
+              autoFocus
               type="checkbox"
-              checked={analytics}
-              onChange={(e) => setAnalytics(e.target.checked)}
+              checked={draft.analytics}
+              onChange={(e) =>
+                setDraft({ ...draft, analytics: e.target.checked })
+              }
             />
             {es ? "Analítica" : "Analytics"}
           </label>
           <label>
             <input
               type="checkbox"
-              checked={marketing}
-              onChange={(e) => setMarketing(e.target.checked)}
+              checked={draft.marketing}
+              onChange={(e) =>
+                setDraft({ ...draft, marketing: e.target.checked })
+              }
             />
             {es ? "Publicidad" : "Advertising"}
           </label>
         </div>
       )}
       <div className="consent-actions">
-        <button onClick={() => save(false, false)}>
+        <button
+          type="button"
+          onClick={() =>
+            saveMeasurementConsent({ analytics: false, marketing: false })
+          }
+        >
           {es ? "Rechazar" : "Reject"}
         </button>
+        {draft ? (
+          <button type="button" onClick={() => saveMeasurementConsent(draft)}>
+            {es ? "Guardar" : "Save"}
+          </button>
+        ) : (
+          <button type="button" onClick={show}>
+            {es ? "Configurar" : "Settings"}
+          </button>
+        )}
         <button
-          onClick={() => {
-            if (config) save(analytics, marketing);
-            else setConfig(true);
-          }}
+          type="button"
+          className="accept"
+          onClick={() =>
+            saveMeasurementConsent({ analytics: true, marketing: true })
+          }
         >
-          {config ? (es ? "Guardar" : "Save") : es ? "Configurar" : "Settings"}
-        </button>
-        <button className="accept" onClick={() => save(true, true)}>
           {es ? "Aceptar" : "Accept"}
         </button>
       </div>

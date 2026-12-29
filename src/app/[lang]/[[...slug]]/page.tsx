@@ -19,7 +19,6 @@ import {
   LegalPage,
 } from "@/components/secondary-pages";
 import { Header, Footer } from "@/components/site-shell";
-import { Consent } from "@/components/interactions";
 import { Studio } from "@/components/studio";
 import { MotionSurface } from "@/components/motion-surface";
 import { PageSchema } from "@/components/page-schema";
@@ -212,7 +211,6 @@ export default async function Page({ params }: Props) {
         <main id="contenido">{body}</main>
         <Footer lang={r.lang} />
       </MotionSurface>
-      <Consent lang={r.lang} />
     </>
   );
 }

@@ -163,8 +163,8 @@ export function LegalPage({ lang, kind }: { lang: Lang; kind: PageKey }) {
         <p>
           {cookies
             ? es
-              ? "Guardamos tus preferencias en el almacenamiento local del navegador. Google Tag Manager se carga en el dominio oficial cuando autorizas analítica o publicidad. Puedes cambiar o retirar tu elección desde «Preferencias de cookies» en el pie de página."
-              : "We save your preferences in your browser’s local storage. Google Tag Manager loads on the official domain when you allow analytics or advertising. Change or withdraw your choices through “Cookie preferences” in the footer."
+              ? "Guardamos tu elección en el almacenamiento local de este navegador. Puedes cambiar o retirar tu consentimiento desde el icono de cookies en la esquina inferior izquierda o desde «Preferencias de cookies» en el pie de página."
+              : "We save your choice in this browser’s local storage. Change or withdraw your consent using the cookie icon in the bottom left corner or “Cookie preferences” in the footer."
             : privacy
               ? es
                 ? "Los enlaces de correo y WhatsApp abren un servicio externo. Si decides comunicarte por esos canales, la información se enviará a través del proveedor elegido. Puedes consultar el tratamiento de tus datos con la fundación."
@@ -182,13 +182,18 @@ export function LegalPage({ lang, kind }: { lang: Lang; kind: PageKey }) {
             </h2>
             <p>
               {es
-                ? "Con tu autorización, la fundación usa Google Tag Manager para gestionar las etiquetas de medición configuradas con su agencia. Las categorías de analítica y publicidad se controlan por separado."
-                : "With your permission, the foundation uses Google Tag Manager to manage measurement tags configured with its agency. Analytics and advertising choices are controlled separately."}
+                ? "Usamos Google Tag Manager en las páginas públicas. Las cookies de analítica y publicidad están desactivadas por defecto. Mientras no las autorices, Google puede recibir señales de medición sin esas cookies. Puedes elegir cada categoría por separado y donar aunque rechaces ambas."
+                : "We use Google Tag Manager on public pages. Analytics and advertising cookies are off by default. Until you allow them, Google may receive measurement signals without those cookies. You can choose each category separately and donate even if you reject both."}
             </p>
             <p>
               {es
-                ? "Los eventos preparados por la web describen la página visitada y acciones como abrir Wompi, WhatsApp, correo o teléfono, consultar voluntariado o completar el registro de comunidad. Los eventos de la web excluyen el contenido de los formularios, el correo del aportante, los números de teléfono, los datos de pago y los enlaces privados de gestión."
-                : "The website’s events describe the page visited and actions such as opening Wompi, WhatsApp, email or phone links, enquiring about volunteering or completing community sign-up. Website events exclude form contents, donor email addresses, telephone numbers, payment details and private management links."}
+                ? "Con tu permiso medimos visitas, clics y donaciones confirmadas. Para una donación registramos el importe, la moneda, la frecuencia, el proyecto, la pasarela y una referencia de transacción. Excluimos los datos de tarjetas y los enlaces privados de gestión."
+                : "With your permission we measure visits, clicks and confirmed donations. We record the amount, currency, frequency, project, payment provider and transaction reference for each gift. We exclude card details and private management links."}
+            </p>
+            <p>
+              {es
+                ? "Al aceptar publicidad, autorizas la personalización de anuncios y las conversiones mejoradas de Google Ads. Para medir qué anuncios contribuyen a una donación, podemos enviar a Google un identificador generado con SHA-256 a partir del correo asociado al pago en Wompi o PayPal. Google puede compararlo con los de sus usuarios. El evento de donación no incluye el correo en texto abierto."
+                : "Allowing advertising enables personalised ads and Google Ads enhanced conversions. To measure which ads lead to donations, we may send Google a SHA-256 hash of the email associated with your Wompi or PayPal payment. Google can match it to its users. The donation event does not include your plain-text email."}
             </p>
             <p>
               {es

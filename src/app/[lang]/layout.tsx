@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSiteUrl } from "@/lib/site-url";
 import { headers } from "next/headers";
-import Script from "next/script";
 import { routedDonationChannel } from "@/lib/server/donation-channel";
 import { DonationChannelProvider } from "@/components/donation-channel";
 import { FoundationSchema } from "@/components/foundation-schema";
@@ -47,20 +46,10 @@ export default async function Layout({
   return (
     <html lang={lang}>
       <head>
+        {measure && <SiteMeasurement />}
         <FoundationSchema lang={lang} />
       </head>
       <body>
-        {measure && (
-          <Script id="alma-google-consent" strategy="beforeInteractive">
-            {`window.dataLayer=window.dataLayer||[];
-window.gtag=function(){window.dataLayer.push(arguments);};
-window.gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
-window.gtag('set','ads_data_redaction',true);
-window.gtag('set','user_data',{});
-window.gtag('js',new Date());`}
-          </Script>
-        )}
-        <SiteMeasurement enabled={measure} />
         <DonationChannelProvider
           mode={mode}
           lang={lang}

@@ -1,66 +1,55 @@
 "use client";
 
-import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   consentCommand,
+  consentStorageKey,
   linkMeasurement,
+  measurementBootstrap,
   measurementPath,
-  parseMeasurementConsent,
+  publicMeasurementPage,
   readMeasurementConsent,
+  storedMeasurementConsent,
   tagManagerId,
   trackEvent,
 } from "@/lib/measurement";
 
-export function SiteMeasurement({
-  enabled: siteEnabled,
-}: {
-  enabled: boolean;
-}) {
+export function SiteMeasurement() {
   const pathname = usePathname();
-  // Review and monthly management fragments contain private capabilities.
-  const enabled =
-    siteEnabled &&
-    !/^\/(es|en)\/(?:prueba-real|prueba-wompi|paypal\/manage|donation\/manage)\/?$/.test(
-      pathname,
-    );
-  const [loadContainer, setLoadContainer] = useState(false);
+  // Do not bootstrap Google on private management, review or CMS pages.
+  const enabled = publicMeasurementPage(pathname);
+  const [initialPath] = useState(pathname);
   const [allowed, setAllowed] = useState(false);
-  const started = useRef(false);
   const lastPage = useRef<string | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
+    // React doesn't execute inline scripts mounted by a client navigation.
+    if (!publicMeasurementPage(initialPath)) {
+      window.location.reload();
+      return;
+    }
     function syncConsent(event?: Event) {
-      const consent =
-        event instanceof CustomEvent
-          ? (parseMeasurementConsent(event.detail) ?? readMeasurementConsent())
-          : readMeasurementConsent();
-      const page = measurementPath(window.location.pathname);
-      window.gtag?.("set", {
-        page_location: window.location.origin + page,
-        page_referrer: "",
-        send_page_view: false,
-      });
-      window.gtag?.("consent", "update", consentCommand(consent));
+      const consent = readMeasurementConsent();
+      const command = consentCommand(consent);
+      if (event) window.gtag?.("consent", "update", command);
       setAllowed(consent.analytics || consent.marketing);
       if (!consent.analytics && !consent.marketing) lastPage.current = null;
-      if (consent.analytics || consent.marketing) {
-        if (!started.current) {
-          (window.dataLayer ??= []).push({
-            "gtm.start": Date.now(),
-            event: "gtm.js",
-          });
-          started.current = true;
-        }
-        setLoadContainer(true);
-        (window.dataLayer ??= []).push({
-          event: "alma_consent_update",
-          analytics_consent: consent.analytics ? "granted" : "denied",
-          marketing_consent: consent.marketing ? "granted" : "denied",
-        });
-      }
+      (window.dataLayer ??= []).push({
+        event: "alma_consent_update",
+        analytics_consent: command.analytics_storage,
+        marketing_consent: command.ad_storage,
+      });
+    }
+    function storage(event: StorageEvent) {
+      if (event.key !== null && event.key !== consentStorageKey) return;
+      delete window.almaSessionConsent;
+      window.dispatchEvent(
+        new CustomEvent("alma-consent-updated", {
+          detail: storedMeasurementConsent(),
+        }),
+      );
     }
     function click(event: MouseEvent) {
       const target =
@@ -84,20 +73,22 @@ export function SiteMeasurement({
     }
     syncConsent();
     window.addEventListener("alma-consent-updated", syncConsent);
+    window.addEventListener("storage", storage);
     document.addEventListener("click", click, true);
     return () => {
       window.removeEventListener("alma-consent-updated", syncConsent);
+      window.removeEventListener("storage", storage);
       document.removeEventListener("click", click, true);
     };
-  }, [enabled]);
+  }, [enabled, initialPath]);
 
   useEffect(() => {
-    if (!enabled || !allowed || !loadContainer || lastPage.current === pathname)
-      return;
-    const consent = readMeasurementConsent();
-    if (!consent.analytics && !consent.marketing) return;
+    if (!enabled) return;
     const page = measurementPath(pathname);
     window.gtag?.("set", { page_location: window.location.origin + page });
+    if (!allowed || lastPage.current === pathname) return;
+    const consent = readMeasurementConsent();
+    if (!consent.analytics && !consent.marketing) return;
     (window.dataLayer ??= []).push({
       event: "alma_page_view",
       page_path: page,
@@ -105,13 +96,26 @@ export function SiteMeasurement({
       language: page.startsWith("/en") ? "en" : "es",
     });
     lastPage.current = pathname;
-  }, [enabled, allowed, loadContainer, pathname]);
+  }, [enabled, allowed, pathname]);
 
-  return enabled && loadContainer ? (
-    <Script
-      id="alma-google-tag-manager"
-      src={`https://www.googletagmanager.com/gtm.js?id=${tagManagerId}`}
-      strategy="afterInteractive"
-    />
-  ) : null;
+  if (!enabled || !publicMeasurementPage(initialPath)) return null;
+  return (
+    <>
+      <script
+        id="alma-google-consent"
+        dangerouslySetInnerHTML={{ __html: measurementBootstrap(initialPath) }}
+      />
+      {/* An error handler keeps React from hoisting the async loader ahead
+          of Consent Mode. A blocked tag must never interrupt checkout. */}
+      <script
+        id="alma-google-tag-manager"
+        async
+        src={`https://www.googletagmanager.com/gtm.js?id=${tagManagerId}`}
+        referrerPolicy="no-referrer"
+        onError={(event) => {
+          event.currentTarget.dataset.blocked = "true";
+        }}
+      />
+    </>
+  );
 }

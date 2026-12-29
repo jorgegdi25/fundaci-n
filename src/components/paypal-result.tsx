@@ -4,7 +4,10 @@ import { CheckCircle2, Heart, RefreshCw } from "lucide-react";
 import { useDonationChannel } from "./donation-channel";
 import { paypalRequest } from "@/lib/paypal-client";
 import { href, type Lang } from "@/lib/i18n";
-import { trackCompletedDonation } from "@/lib/measurement";
+import {
+  requestEnhancedConversion,
+  trackCompletedDonation,
+} from "@/lib/measurement";
 import {
   ApprovedGiftFollowUp,
   GiftSupport,
@@ -21,6 +24,7 @@ type Gift = {
   nextCharge: string | null;
   cancelled: boolean;
   environment: string;
+  emailHash?: string;
   subscriptionUnavailable?: boolean;
 };
 export function PayPalResult({
@@ -76,7 +80,15 @@ export function PayPalResult({
     setError("");
     try {
       setGift(
-        await paypalRequest({ action: "status", ...identity }, environment),
+        await paypalRequest(
+          {
+            action: "status",
+            ...identity,
+            enhancedConversions:
+              !testMode && !manage && requestEnhancedConversion(),
+          },
+          environment,
+        ),
       );
     } catch {
       setError(
@@ -87,7 +99,7 @@ export function PayPalResult({
     } finally {
       setBusy(false);
     }
-  }, [identity, es, environment]);
+  }, [identity, es, environment, manage, testMode]);
   useEffect(() => {
     if (identity) void refresh();
   }, [identity, refresh]);

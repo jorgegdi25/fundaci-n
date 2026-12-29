@@ -28,6 +28,7 @@ import {
 } from "../donation-messages";
 import { matchesOrigin } from "../request-security";
 import { queueDonationNotice } from "./donation-communications";
+import { enhancedConversionFields } from "./enhanced-conversion";
 
 export class PaymentError extends Error {
   constructor(
@@ -593,7 +594,7 @@ export async function intentStatus(
       fresh.status,
       new Date(fresh.due_at).toISOString(),
     );
-  return {
+  const result = {
     id: intent.id,
     amount: intent.amount,
     cause: intent.cause,
@@ -612,6 +613,15 @@ export async function intentStatus(
     subscriptionState: fresh.subscription_state,
     nextCharge: fresh.cancelled_at ? null : fresh.next_charge_at,
     cancelled: Boolean(fresh.cancelled_at),
+  };
+  return {
+    ...result,
+    ...enhancedConversionFields(
+      body,
+      result,
+      intent.email,
+      process.env.WOMPI_LIVE_CHECKOUT_STAGE,
+    ),
   };
 }
 export async function cancelIntent(

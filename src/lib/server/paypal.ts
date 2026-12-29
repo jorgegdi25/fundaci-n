@@ -6,6 +6,7 @@ import { PaymentError, cookieName } from "./payments";
 import { paypalLiveConfig, type PayPalEnvironment } from "../paypal-live";
 import { sha256, secureEqual } from "../wompi-security";
 import { queueDonationNotice } from "./donation-communications";
+import { enhancedConversionFields } from "./enhanced-conversion";
 import { paypalCancellationNotice } from "../paypal-cancellation-notice";
 import {
   validPayPalManagementAccess,
@@ -459,10 +460,11 @@ export function createPayPalService(environment: PayPalEnvironment) {
   }
   async function status(request: Request, body: Record<string, unknown>) {
     const gift = await owned(request, body);
-    if (gift.order_id) await syncOrder(gift);
+    let email: unknown;
+    if (gift.order_id) email = (await syncOrder(gift)).payer?.email_address;
     if (gift.subscription_id) {
       try {
-        await syncSubscription(gift);
+        email = (await syncSubscription(gift)).subscriber?.email_address;
       } catch (error) {
         if (
           !(error instanceof PaymentError) ||
@@ -477,7 +479,16 @@ export function createPayPalService(environment: PayPalEnvironment) {
         };
       }
     }
-    return publicStatus(gift.id);
+    const result = await publicStatus(gift.id);
+    return {
+      ...result,
+      ...enhancedConversionFields(
+        body,
+        result,
+        email,
+        process.env.PAYPAL_LIVE_CHECKOUT_STAGE,
+      ),
+    };
   }
   async function captureApprovedOrder(gift: Gift) {
     const order = await syncOrder(gift);
